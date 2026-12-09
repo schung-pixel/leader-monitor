@@ -3,7 +3,12 @@
 사용: python -m monitor.mail --asof YYYYMMDD [--notes notes.json] --out /tmp/mail
 notes.json(선택, Claude가 작성):
   {"headline": "한 줄 요약", "bullets": ["해석 1", ...],
-   "industry_notes": {"업종명": "한 줄"}, "stock_notes": {"종목코드": "한 줄"}}
+   "industry_notes": {"업종명": "한 줄"}, "stock_notes": {"종목코드": "한 줄"},
+   "reasons": [{"kind": "업종|종목", "target": "이름", "drivers": ["실적", "정책"],
+                "verdict": "지속형|테마형|판단 보류", "text": "1~2문장", "status": "신규 조사|기존 유지",
+                "links": [{"label": "출처명", "url": "https://..."}]}],
+   "weekly": {"title": "주간 심층", "items": [{"title": "업종명", "verdict": "...", "drivers": [...],
+              "body": "단락", "risks": "위험 요인", "links": [...]}]}}
 출력: <out>.html, <out>.txt, <out>.subject
 """
 from __future__ import annotations
@@ -27,7 +32,8 @@ NUM = "font-size:14px;font-weight:600;margin:3px 0 0;color:#4f8fd6;"
 DESC = "font-size:14px;margin:3px 0 0;opacity:.85;"
 BTN = ("display:inline-block;margin:6px 6px 0 0;padding:8px 14px;border:1.5px solid #4f8fd6;"
        "border-radius:6px;color:#4f8fd6;font-weight:700;font-size:14px;text-decoration:none;")
-BADGE_C = {"확정": "#2e9e5b", "후보": "#4f8fd6", "이익선행": "#c98a1b", "경고": "#d1453b",
+BADGE_C = {"지속형": "#2e9e5b", "테마형": "#c98a1b", "판단 보류": "#8a8a8a",
+           "확정": "#2e9e5b", "후보": "#4f8fd6", "이익선행": "#c98a1b", "경고": "#d1453b",
            "신규": "#8a63d2", "상승": "#2e9e5b", "하락": "#d1453b"}
 
 
@@ -53,6 +59,15 @@ def stock_line(r):
     if "frgn20" in r and pd.notna(r.get("frgn20")):
         p.append(f"외인 {r.frgn20:+,.0f}억, 기관 {r.inst20:+,.0f}억(20일)")
     return " | ".join(p)
+
+
+def links_html(links):
+    return "".join(f'<a href="{esc(l["url"])}" style="{BTN}padding:5px 10px;font-size:12px;">{esc(l.get("label") or "출처")}</a>'
+                   for l in (links or []) if l.get("url"))
+
+
+def links_txt(links):
+    return [f"   출처: {l.get('label') or ''} {l['url']}" for l in (links or []) if l.get("url")]
 
 
 def build(asof: str, notes: dict):
@@ -82,6 +97,35 @@ def build(asof: str, notes: dict):
         for b in notes["bullets"]:
             H.append(f'<p style="{ITEM}{DESC}opacity:1;">{esc(b)}</p>')
             T.append(f"- {b}")
+        T.append("")
+
+    if notes.get("reasons"):
+        H.append(f'<p style="{H2}">상승 이유</p>')
+        T.append("■ 상승 이유")
+        for r in notes["reasons"]:
+            drv = ", ".join(r.get("drivers") or [])
+            meta = f"{r.get('kind', '')} | 동인: {drv or '-'}" + (" | 기존 판단 유지" if r.get("status") == "기존 유지" else "")
+            H.append(f'<div style="{ITEM}"><p style="{TITLE}">{esc(r.get("target", ""))}{badge(r.get("verdict") or "판단 보류")}</p>'
+                     f'<p style="{NUM}">{esc(meta)}</p><p style="{DESC}opacity:1;">{esc(r.get("text", ""))}</p>'
+                     f'{links_html(r.get("links"))}</div>')
+            T += [f"- {r.get('target', '')} [{r.get('verdict') or '판단 보류'}]", f"   {meta}", f"   {r.get('text', '')}"]
+            T += links_txt(r.get("links"))
+        T.append("")
+
+    wk = notes.get("weekly") or {}
+    if wk.get("items"):
+        H.append(f'<p style="{H2}">{esc(wk.get("title") or "주간 심층")}</p>')
+        T.append(f"■ {wk.get('title') or '주간 심층'}")
+        for w in wk["items"]:
+            drv = ", ".join(w.get("drivers") or [])
+            H.append(f'<div style="{ITEM}"><p style="{TITLE}">{esc(w.get("title", ""))}{badge(w.get("verdict") or "판단 보류")}</p>'
+                     + (f'<p style="{NUM}">동인: {esc(drv)}</p>' if drv else "")
+                     + f'<p style="{DESC}opacity:1;">{esc(w.get("body", ""))}</p>'
+                     + (f'<p style="{DESC}"><b>위험 요인</b> {esc(w["risks"])}</p>' if w.get("risks") else "")
+                     + f'{links_html(w.get("links"))}</div>')
+            T += [f"- {w.get('title', '')} [{w.get('verdict') or '판단 보류'}]"] + ([f"   동인: {drv}"] if drv else [])
+            T += [f"   {w.get('body', '')}"] + ([f"   위험 요인: {w['risks']}"] if w.get("risks") else [])
+            T += links_txt(w.get("links"))
         T.append("")
 
     # 업종
