@@ -21,6 +21,7 @@ import requests
 UA = {"User-Agent": "Mozilla/5.0"}
 WISE_H = {**UA, "Referer": "https://navercomp.wisereport.co.kr/", "X-Requested-With": "XMLHttpRequest"}
 BARS = 270
+NH_WORKERS = int(os.environ.get("NH_WORKERS", "4"))
 
 
 def log(*a):
@@ -160,23 +161,39 @@ def collect_bars(uni: pd.DataFrame, use_nh: bool) -> tuple[dict, dict, dict]:
     if use_nh:
         from nhplug import NhplugError
 
-        fail = 0
-        for i, code in enumerate(codes):        # SDK가 초당 4회로 자동 제한
+        t0 = time.time()
+        ok_nh = True
+        try:                                   # 토큰을 한 번만 발급받도록 먼저 1건 순차 호출
+            df, why = bars_nh(codes[0])
+        except NhplugError as e:
+            log("NH API 사용 불가:", e.category, e.message)
+            ok_nh = False
+
+        def one(code):
             try:
                 df, why = bars_nh(code)
-                if df is not None:
-                    bars[code], src[code] = df, "nh"
-                else:
-                    src[code] = why
-                inv[code] = investor_nh(code)
+                iv = investor_nh(code)
+                return code, df, why, iv, None
             except NhplugError as e:
-                fail += 1
-                src[code] = f"err:{e.category}"
-                if e.category in ("auth", "config") or (i >= 30 and fail / (i + 1) > 0.5):
-                    log("NH API 중단:", e.category, e.message)
-                    break
-            if i % 200 == 0:
-                log(f"NH {i}/{len(codes)}")
+                return code, None, f"err:{e.category}", {}, e
+            except Exception as e:             # 응답 형식 이상 등
+                return code, None, "err:parse", {}, e
+
+        if ok_nh:
+            fail = 0
+            with ThreadPoolExecutor(NH_WORKERS) as ex:   # SDK 스로틀(초당 4회)은 스레드 간 공유
+                for i, (code, df, why, iv, err) in enumerate(ex.map(one, codes)):
+                    if df is not None:
+                        bars[code], src[code] = df, "nh"
+                    else:
+                        src[code] = why
+                    if iv:
+                        inv[code] = iv
+                    if err is not None:
+                        fail += 1
+                    if i % 200 == 0:
+                        log(f"NH {i}/{len(codes)} 실패 {fail} 경과 {time.time() - t0:.0f}초")
+            log(f"NH 완료 {time.time() - t0:.0f}초, 실패 {fail}")
     rest = [c for c in codes if c not in bars]
     log(f"NH 일봉 {len(bars)}개, 네이버 대체 {len(rest)}개")
 
