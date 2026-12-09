@@ -22,6 +22,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO_URL = "https://github.com/schung-pixel/leader-monitor"
+APP_URL = "https://schung-pixel.github.io/leader-monitor/"
 
 FONT = "font-family:-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;"
 WRAP = f"{FONT}margin:0;padding:12px 10px;line-height:1.55;font-size:15px;"
@@ -170,8 +171,8 @@ def build(asof: str, notes: dict):
             if desc:
                 T.append(f"   {desc}")
         if len(df) > n:
-            H.append(f'<p style="{DESC}">외 {len(df) - n}개는 전체 보고서 참조</p>')
-            T.append(f"외 {len(df) - n}개는 전체 보고서 참조")
+            H.append(f'<p style="{DESC}">외 {len(df) - n}개는 대시보드 참조</p>')
+            T.append(f"외 {len(df) - n}개는 대시보드 참조")
         T.append("")
 
     stock_sec("확정", m[m.stage == "확정"].sort_values("score", ascending=False), 10, "확정")
@@ -197,13 +198,14 @@ def build(asof: str, notes: dict):
     T.append("")
 
     src = rep.split("- 일봉 출처: ", 1)[1].split("\n", 1)[0] if "- 일봉 출처: " in rep else ""
-    url = f"{REPO_URL}/blob/main/data/daily/{asof}/report.md"
+    url = f"{APP_URL}#d={asof}&t=ov"
     H.append(f'<p style="{H2}">원자료</p>')
-    H.append(f'<a href="{url}" style="{BTN}">전체 보고서</a>'
-             f'<a href="{REPO_URL}/tree/main/data/daily/{asof}" style="{BTN}">종목별 지표</a>')
+    H.append(f'<a href="{url}" style="{BTN}">대시보드</a>'
+             f'<a href="{APP_URL}#d={asof}&t=st" style="{BTN}">종목 검색</a>'
+             f'<a href="{APP_URL}#d={asof}&t=rs" style="{BTN}">상승 이유 기록</a>')
     H.append(f'<p style="{DESC}font-size:12px;margin-top:10px;">데이터: {esc(src)}. EPS는 와이즈리포트 2027년 컨센서스, '
              f'업종은 네이버 세부 업종. 규칙 기반 신호이며 투자 판단을 대신하지 않습니다.</p></div>')
-    T += ["■ 원자료", f"전체 보고서: {url}", f"데이터: {src}", "규칙 기반 신호이며 투자 판단을 대신하지 않습니다."]
+    T += ["■ 원자료", f"대시보드: {url}", f"데이터: {src}", "규칙 기반 신호이며 투자 판단을 대신하지 않습니다."]
 
     n_conf = (m.stage == "확정").sum()
     n_cand = (m.stage == "후보").sum()

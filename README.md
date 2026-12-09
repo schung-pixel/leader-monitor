@@ -1,5 +1,7 @@
 # 주도업종 모니터 (개인용)
 
+대시보드(설치형 웹앱): https://schung-pixel.github.io/leader-monitor/
+
 매 거래일 장 마감 후 GitHub Actions가 KOSPI, KOSDAQ 종목(시가총액 1,000억원 이상 보통주)을 스크리닝해 주도 업종과 종목 후보를 `data/`에 쌓습니다. 다음 날 아침 Claude 예약 작업이 최신 결과를 읽고 해석을 붙여 메일로 보냅니다.
 
 ## 데이터
@@ -39,6 +41,9 @@ NH API 앱키가 없거나 인증에 실패하면 자동으로 네이버 경로�
 - `data/daily/YYYYMMDD/industries.csv`: 업종 집계
 - `data/state.json`: 전일 비교용 단계 상태
 - `data/latest.json`: 최신 기준일
+- `data/reasons.json`: 아침 메일 작업이 조사한 상승 이유 기록
+- `data/dashboard/index.json`: 웹앱용 날짜 간 요약(업종 순위 추이, 단계 이력)
+- `index.html`, `sw.js`, `manifest.webmanifest`: 웹앱(GitHub Pages, main 브랜치 루트)
 
 ## 유의
 
