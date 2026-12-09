@@ -33,7 +33,8 @@ NUM = "font-size:14px;font-weight:600;margin:3px 0 0;color:#4f8fd6;"
 DESC = "font-size:14px;margin:3px 0 0;opacity:.85;"
 BTN = ("display:inline-block;margin:6px 6px 0 0;padding:8px 14px;border:1.5px solid #4f8fd6;"
        "border-radius:6px;color:#4f8fd6;font-weight:700;font-size:14px;text-decoration:none;")
-BADGE_C = {"지속형": "#2e9e5b", "테마형": "#c98a1b", "판단 보류": "#8a8a8a",
+BADGE_C = {"추격 위험": "#d1453b", "관찰": "#8a8a8a", "강세": "#2e9e5b", "약세": "#d1453b",
+           "지속형": "#2e9e5b", "테마형": "#c98a1b", "판단 보류": "#8a8a8a",
            "확정": "#2e9e5b", "후보": "#4f8fd6", "이익선행": "#c98a1b", "경고": "#d1453b",
            "신규": "#8a63d2", "상승": "#2e9e5b", "하락": "#d1453b"}
 
@@ -75,6 +76,12 @@ def build(asof: str, notes: dict):
     d = ROOT / "data" / "daily" / asof
     m = pd.read_csv(d / "stocks.csv.gz", dtype={"code": str})
     m["stage"] = m.stage.fillna("")
+    for col, dv in (("hot", False), ("tier", ""), ("regime", "")):
+        if col not in m:
+            m[col] = dv
+    m["hot"] = m.hot.fillna(False).astype(bool)
+    regime = m.regime.iloc[0] if len(m) and m.regime.iloc[0] else ""
+    cand_tag = "관찰" if regime == "약세" else "후보"
     it = pd.read_csv(d / "industries.csv", index_col=0)
     st = json.loads((ROOT / "data" / "state.json").read_text())
     prev = st.get("prev") or {}
@@ -90,7 +97,13 @@ def build(asof: str, notes: dict):
     H.append(f'<p style="margin:0;font-size:13px;opacity:.7;">주도업종 모니터 | 기준 {ymd} 종가</p>')
     head = notes.get("headline") or f"주도 업종 1위 {it.index[0]}"
     H.append(f'<p style="margin:4px 0 0;font-size:19px;font-weight:800;">{esc(head)}</p>')
-    T += [f"주도업종 모니터 | 기준 {ymd} 종가", head, ""]
+    T += [f"주도업종 모니터 | 기준 {ymd} 종가", head]
+    if regime:
+        rtxt = ("강세 국면(코스피 50일선 위): 후보 신호를 그대로 활용할 수 있는 국면입니다." if regime == "강세" else
+                "약세 국면(코스피 50일선 아래): 확정 단계를 내지 않고 후보는 관찰 목록으로 봅니다. 과거 3년 백테스트에서 이 국면의 후보는 평균에 못 미쳤습니다.")
+        H.append(f'<p style="{DESC}opacity:1;margin-top:8px;">{badge(regime)} {esc(rtxt.split(": ", 1)[1])}</p>')
+        T.append(f"[{regime}] {rtxt.split(': ', 1)[1]}")
+    T.append("")
 
     if notes.get("bullets"):
         H.append(f'<p style="{H2}">오늘의 해석</p>')
@@ -164,9 +177,9 @@ def build(asof: str, notes: dict):
                 extra = badge("상승" if (ps, r.stage) in (("후보", "확정"), ("이익선행", "후보"), ("이익선행", "확정")) else "하락")
             desc = snote.get(r.code, "")
             H.append(f'<div style="{ITEM}"><p style="{TITLE}">{esc(r["name"])} <span style="font-weight:400;font-size:13px;opacity:.7;">'
-                     f'{esc(r.ind)}, 시총 {r.mcap:,.0f}억</span>{badge(tag)}{extra}</p>'
+                     f'{esc(r.ind)}, 시총 {r.mcap:,.0f}억</span>{badge(tag)}{badge("추격 위험") if r.hot else ""}{extra}</p>'
                      f'<p style="{NUM}">{esc(stock_line(r))}</p>' + (f'<p style="{DESC}">{esc(desc)}</p>' if desc else "") + "</div>")
-            T.append(f"- {r['name']}({r.ind}, 시총 {r.mcap:,.0f}억) [{tag}]{' [신규]' if prev and not ps else ''}")
+            T.append(f"- {r['name']}({r.ind}, 시총 {r.mcap:,.0f}억) [{tag}]{' [추격 위험]' if r.hot else ''}{' [신규]' if prev and not ps else ''}")
             T.append(f"   {stock_line(r)}")
             if desc:
                 T.append(f"   {desc}")
@@ -176,7 +189,9 @@ def build(asof: str, notes: dict):
         T.append("")
 
     stock_sec("확정", m[m.stage == "확정"].sort_values("score", ascending=False), 10, "확정")
-    stock_sec("후보 상위", m[m.stage == "후보"].sort_values("score", ascending=False), 10, "후보")
+    cd = m[m.stage == "후보"].sort_values("score", ascending=False)
+    stock_sec(f"{cand_tag} 상위: 중형과 대형", cd[cd.tier != "소형"], 10, cand_tag)
+    stock_sec(f"{cand_tag}: 소형 3,000억 미만 (변동성 큼)", cd[cd.tier == "소형"], 5, cand_tag)
     stock_sec("이익선행 상위", m[m.stage == "이익선행"].sort_values("eps_3m", ascending=False), 5, "이익선행")
 
     # 변화와 경고
@@ -209,7 +224,8 @@ def build(asof: str, notes: dict):
 
     n_conf = (m.stage == "확정").sum()
     n_cand = (m.stage == "후보").sum()
-    subject = f"[주도업종] {asof[4:6]}/{asof[6:]} 1위 {it.index[0]}, 확정 {n_conf}, 후보 {n_cand}"
+    subject = (f"[주도업종] {asof[4:6]}/{asof[6:]} {regime + ', ' if regime else ''}1위 {it.index[0]}, "
+               f"확정 {n_conf}, {cand_tag} {n_cand}")
     return subject, "\n".join(H), "\n".join(T)
 
 

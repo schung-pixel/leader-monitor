@@ -10,11 +10,20 @@ RSL_MIN = 0.95         # RS선이 1년 고점의 95% 이상
 VAL_MIN = 30           # 20일 평균 거래대금(억원)
 HI_CONFIRM = 0.90      # 확정: 52주 고점의 90% 이상
 LEAD_EPS_3M = 0.10     # 이익 선행형: 2027 EPS 3개월 +10% 이상
-IND_MIN_N = 4          # 업종 집계 최소 종목 수
+IND_MIN_N = 6          # 업종 순위 최소 종목 수(백테스트: 6개 이상일 때 상위 업종 성과가 더 안정적)
+HOT_R1M = 0.50         # 과열: 1개월 +50% 초과
+HOT_GAP50 = 0.30       # 과열: 50일선 괴리 30% 초과
+HOT_PENALTY = 15       # 과열 종목 점수 감점
+SMALL_CAP = 3000       # 소형 리그 상한(억원)
+MID_CAP = 10000        # 중형 리그 상한(억원)
 
 
 def stock_metrics(bars: dict, idx: dict, uni: pd.DataFrame, asof: str) -> pd.DataFrame:
     ix = {k: v[v.date <= asof].set_index("date")["c"] for k, v in idx.items()}
+    trough = {}
+    for k, s_ in ix.items():                   # 최근 60거래일 지수 저점과 그 이후 지수 상승률
+        tdt = s_.tail(60).idxmin()
+        trough[k] = (tdt, s_.iloc[-1] / s_[tdt] - 1)
     rows = []
     u = uni.set_index("code")
     for code, df in bars.items():
@@ -39,17 +48,23 @@ def stock_metrics(bars: dict, idx: dict, uni: pd.DataFrame, asof: str) -> pd.Dat
             close=c.iloc[-1], chg1d=ret(1), r1m=ret(21), r3m=ret(63), r6m=ret(126), r12m=ret(250),
             rs_raw=0.4 * ret(63) + 0.2 * ret(126) + 0.2 * ret(189) + 0.2 * ret(250),
             pct_hi=c.iloc[-1] / h.max(),
-            newhi_today=bool(df.h.iloc[-1] >= h.max() * 0.999),
+            newhi_today=bool(c.iloc[-1] >= c.tail(250).max() * 0.999),      # 종가 기준 신고가
             newhi10=bool(h.tail(10).max() >= h.max() * 0.999),
             rsl_hi=rsl.iloc[-1] / rsl.max(),
             rsl_newhi5=bool(rsl.tail(5).max() >= rsl.max() * 0.999),
             above50=bool(c.iloc[-1] > c.tail(50).mean()),
+            gap50=c.iloc[-1] / c.tail(50).mean() - 1,
+            st_since=(c.iloc[-1] / c[trough[mk][0]] - 1) if trough[mk][0] in c.index else np.nan,
+            ix_since=trough[mk][1],
             val20=amt.tail(20).mean(),
             val_ratio=amt.tail(20).mean() / amt.tail(120).mean(),
             vol_today_ratio=df.v.iloc[-1] / v20 if v20 else np.nan,
         ))
     r = pd.DataFrame(rows)
     r["RS"] = (r.rs_raw.rank(pct=True) * 99).round().clip(1, 99).astype(int)
+    r["hot"] = (r.r1m > HOT_R1M) | (r.gap50 > HOT_GAP50)
+    r["price_ok"] = (r.pct_hi >= 0.85) | ((r.ix_since > 0.05) & (r.st_since >= 1.5 * r.ix_since))
+    r["tier"] = np.select([r.mcap < SMALL_CAP, r.mcap < MID_CAP], ["소형", "중형"], default="대형")
     return r
 
 
@@ -70,17 +85,19 @@ def add_consensus(r: pd.DataFrame, cns: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
-def stages(m: pd.DataFrame) -> pd.DataFrame:
+def stages(m: pd.DataFrame, bull: bool = True) -> pd.DataFrame:
+    """bull: 코스피가 50일선 위인 강세 국면. 약세 국면에서는 확정을 내지 않는다(백테스트: 약세 국면 후보는 평균 미달)."""
     cand = (m.RS >= RS_MIN) & (m.rsl_hi >= RSL_MIN) & (m.val20 >= VAL_MIN) & m.above50
     ind_cnt = m[cand].groupby("ind").code.transform("size")
     m["ind_peers"] = ind_cnt.reindex(m.index).fillna(0).astype(int)
     flow_ok = (m.get("frgn20", 0).fillna(0) > 0) | (m.get("inst20", 0).fillna(0) > 0) if "frgn20" in m else True
-    conf = cand & (m.pct_hi >= HI_CONFIRM) & (m.eps_3m > 0) & (m.ind_peers >= 3) & flow_ok
+    conf = cand & (m.pct_hi >= HI_CONFIRM) & (m.eps_3m > 0) & (m.ind_peers >= 3) & flow_ok & bull
     lead = (m.eps_3m >= LEAD_EPS_3M) & (m.eps_1m >= 0) & (m.val20 >= VAL_MIN) & (m.RS < RS_MIN)
     m["stage"] = np.select([conf, cand, lead], ["확정", "후보", "이익선행"], default="")
     m["eps_note"] = np.where(m.has_cns, "", "컨센서스 없음")
+    m["regime"] = "강세" if bull else "약세"
     sc = (m.RS + m.rsl_newhi5 * 10 + m.newhi10 * 5 + m.val_ratio.clip(0, 3) * 5
-          + m.eps_3m.fillna(0).clip(-0.3, 0.5) * 40)
+          + m.eps_3m.fillna(0).clip(-0.3, 0.5) * 40 - m.hot * HOT_PENALTY)
     m["score"] = sc.round(1)
     return m
 
@@ -162,5 +179,6 @@ def market_state(idx: dict, asof: str) -> dict:
             "from_trough": float(s.iloc[-1] / s[tr] - 1), "trough_date": tr,
             "r1m": float(s.iloc[-1] / s.iloc[-22] - 1),
             "above50": bool(s.iloc[-1] > s.tail(50).mean()),
+            "ma50": float(s.tail(50).mean()),
         }
     return res

@@ -29,13 +29,13 @@ def fmt_rows(df, cols):
 
 
 STOCK_COLS = [
-    ("종목", lambda r: f"{r['name']}({r.code})"),
+    ("종목", lambda r: f"{r['name']}({r.code})" + (" [추격 위험]" if r.get("hot") else "")),
     ("업종", lambda r: r.ind),
     ("시총(억)", lambda r: f"{r.mcap:,.0f}"),
     ("RS", lambda r: str(r.RS)),
     ("1M", lambda r: pct(r.r1m)),
     ("고점대비", lambda r: f"{r.pct_hi * 100:.0f}%"),
-    ("RS선", lambda r: ("신고가" if r.rsl_newhi5 else f"{r.rsl_hi * 100:.0f}%")),
+    ("RS선", lambda r: ("신고가" if r.rsl_newhi5 else f"{r.rsl_hi * 100:.0f}%") + ("(지수 하락 효과)" if not r.get("price_ok", True) else "")),
     ("거래대금(억,20일)", lambda r: f"{r.val20:,.0f}"),
     ("거래대금증가", lambda r: f"{r.val_ratio:.1f}배"),
     ("EPS27 1M", lambda r: pct(r.eps_1m, 1)),
@@ -48,6 +48,10 @@ STOCK_COLS = [
 def build_report(asof, mk, m, it, dif, src_stat, prev_asof):
     L = [f"# 주도업종 모니터 {asof[:4]}-{asof[4:6]}-{asof[6:]}", ""]
     L.append("## 시장")
+    bull = m.regime.iloc[0] == "강세"
+    L.append(f"- 국면: {'강세' if bull else '약세'} (코스피 {'50일선 위' if bull else '50일선 아래'}). "
+             + ("후보 신호를 그대로 활용할 수 있는 국면입니다." if bull else
+                "약세 국면이라 확정 단계를 내지 않으며, 후보는 관찰 목록으로 봅니다(백테스트상 약세 국면 후보는 평균 미달)."))
     for k, v in mk.items():
         L.append(f"- {k} {v['close']:,.2f} ({pct(v['chg1d'], 2)}), 52주 고점 대비 {pct(v['dd_52w'], 1)}, "
                  f"최근 저점({v['trough_date']}) 대비 {pct(v['from_trough'], 1)}, 1개월 {pct(v['r1m'], 1)}, "
@@ -81,7 +85,9 @@ def build_report(asof, mk, m, it, dif, src_stat, prev_asof):
             L.append("해당 없음\n")
 
     sect("확정 (가격, 이익, 업종 동반, 수급 모두 충족)", m[m.stage == "확정"].sort_values("score", ascending=False), 30)
-    sect("후보 (가격 신호 충족, 점수 상위)", m[m.stage == "후보"].sort_values("score", ascending=False), 25)
+    cand_label = "후보" if (m.regime.iloc[0] == "강세") else "후보(관찰)"
+    sect(f"{cand_label}: 중형과 대형 (점수 상위)", m[(m.stage == "후보") & (m.tier != "소형")].sort_values("score", ascending=False), 25)
+    sect(f"{cand_label}: 소형 3,000억 미만 (변동성 큼)", m[(m.stage == "후보") & (m.tier == "소형")].sort_values("score", ascending=False), 15)
     sect("이익선행 (EPS 상향, 주가 미반영)", m[m.stage == "이익선행"].sort_values("eps_3m", ascending=False), 15)
 
     nm = dict(zip(m.code, m.name))
@@ -103,7 +109,9 @@ def build_report(asof, mk, m, it, dif, src_stat, prev_asof):
     L.append(f"- 일봉 출처: {src_stat}")
     L.append("- 기준: RS는 3, 6, 9, 12개월 가중 수익률 백분위. 후보 = RS 80 이상, RS선 1년 고점의 95% 이상, "
              "20일 평균 거래대금 30억 이상, 50일선 위. 확정 = 후보 + 52주 고점 90% 이상 + 2027 EPS 3개월 상향 "
-             "+ 같은 업종 후보 3개 이상 + 외국인 또는 기관 20일 순매수.")
+             "+ 같은 업종 후보 3개 이상 + 외국인 또는 기관 20일 순매수 + 강세 국면.")
+    L.append("- 추격 위험: 1개월 +50% 초과 또는 50일선 괴리 30% 초과(점수 감점). 업종 순위는 종목 6개 이상 업종만. "
+             "근거: 2023년 9월~2026년 9월 백테스트(research/backtest_20261209).")
     L.append("- EPS는 와이즈리포트(FnGuide) 2027년 컨센서스, 업종은 네이버 세부 업종 기준.")
     return "\n".join(L)
 
@@ -150,7 +158,8 @@ def main():
     pool = m[m.val20 >= A.VAL_MIN].code.tolist()
     cns = C.consensus(pool, asof)
     m = A.add_consensus(m, cns)
-    m = A.stages(m)
+    bull = bool(idx["KOSPI"][idx["KOSPI"].date <= asof].c.iloc[-1] > idx["KOSPI"][idx["KOSPI"].date <= asof].c.tail(50).mean())
+    m = A.stages(m, bull)
     it = A.industry_table(m)
 
     state_f = DATA / "state.json"

@@ -29,7 +29,7 @@ main{padding:10px 10px 84px;max-width:860px;margin:0 auto}
 .d{color:var(--mute);font-size:13.5px;margin-top:2px}
 .badge{display:inline-block;margin-left:6px;padding:0 7px;border:1.5px solid currentColor;border-radius:10px;font-size:11.5px;font-weight:700;vertical-align:2px}
 .b-확정,.b-지속형{color:var(--ok)}.b-후보{color:var(--acc)}.b-이익선행,.b-테마형{color:var(--warn)}.b-경고,.b-하락{color:var(--bad)}
-.b-신규{color:var(--vio)}.b-판단{color:var(--mute)}.b-상승{color:var(--ok)}
+.b-신규{color:var(--vio)}.b-판단,.b-관찰{color:var(--mute)}.b-상승,.b-강세{color:var(--ok)}.b-추격,.b-약세{color:var(--bad)}.b-소형{color:var(--warn)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .chip{padding:5px 11px;border-radius:16px;background:var(--chip);border:1px solid var(--line);font-size:13.5px;cursor:pointer;user-select:none}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -65,7 +65,7 @@ nav button.on{color:var(--acc)}
 </nav>
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <script>
-const S={idx:null,day:{},reasons:{items:{}},tab:'ov',date:null,stFilter:'후보이상',q:'',sort:'score',ind:null};
+const S={idx:null,day:{},reasons:{items:{}},tab:'ov',date:null,stFilter:'후보이상',q:'',sort:'score',ind:null,noSmall:false};
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=(x,d=0)=>x===''||x==null||isNaN(x)?'-':(x>0?'+':'')+(x*100).toFixed(d)+'%';
@@ -83,7 +83,7 @@ function parseCSV(txt){
   if(f!==''||row.length){row.push(f);rows.push(row)}
   const h=rows.shift();
   return rows.filter(r=>r.length==h.length).map(r=>{const o={};h.forEach((k,i)=>{const v=r[i];
-    o[k]=(k=='code'||k=='name'||k=='ind'||k=='mkt'||k=='stage'||k=='eps_note')?v:(v===''?null:v=='True'?true:v=='False'?false:+v)});return o});
+    o[k]=(k=='code'||k=='name'||k=='ind'||k=='mkt'||k=='stage'||k=='eps_note'||k=='tier'||k=='regime')?v:(v===''?null:v=='True'?true:v=='False'?false:+v)});return o});
 }
 async function getText(url){
   const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw new Error(url+' '+r.status);
@@ -106,17 +106,21 @@ function stockLine(r){
   if(r.frgn20!=null)p.push(`외인 ${sgn(r.frgn20)}억, 기관 ${sgn(r.inst20)}억`);
   return p.join(' | ');
 }
+const stLabel=r=>r.stage=='후보'&&r.regime=='약세'?'관찰':r.stage;
+const tags=r=>(r.hot?badge('추격 위험'):'')+(r.tier=='소형'?badge('소형'):'');
 function stockCard(r){
   const rs=S.reasons.items['stk:'+r.code];
-  return `<div class="card" onclick="openStock('${r.code}')"><div class="t">${esc(r.name)} <span class="muted">${esc(r.ind)}, 시총 ${num(r.mcap)}억</span>${badge(r.stage)}${rs?badge(rs.verdict):''}</div>
+  return `<div class="card" onclick="openStock('${r.code}')"><div class="t">${esc(r.name)} <span class="muted">${esc(r.ind)}, 시총 ${num(r.mcap)}억</span>${badge(stLabel(r))}${tags(r)}${rs?badge(rs.verdict):''}</div>
   <div class="n">${esc(stockLine(r))}</div></div>`;
 }
 
 function renderOv(day){
   const d=S.date,pv=prevDate(d),rk=S.idx.ind_hist.rank,di=S.idx.dates.indexOf(d);
-  const mk=(S.idx.market[d]||[]).map(l=>`<div class="d" style="color:var(--fg)">${esc(l)}</div>`).join('');
+  const mk=(S.idx.market[d]||[]).filter(l=>!l.startsWith('국면')).map(l=>`<div class="d" style="color:var(--fg)">${esc(l)}</div>`).join('');
   const cand=day.stocks.filter(r=>r.stage=='확정'||r.stage=='후보').sort((a,b)=>b.score-a.score);
-  let h=`<div class="sec">시장</div><div class="card">${mk||'<span class="muted">요약 없음</span>'}</div>`;
+  const rg=day.stocks.length&&day.stocks[0].regime;
+  let h=rg?`<div class="card"><div class="t">국면 ${badge(rg)}</div><div class="d">${rg=='약세'?'코스피 50일선 아래. 확정 단계를 내지 않고 후보는 관찰 목록으로 봅니다. 과거 3년 백테스트에서 이 국면의 후보는 평균에 못 미쳤습니다.':'코스피 50일선 위. 후보 신호를 그대로 활용할 수 있는 국면입니다.'}</div></div>`:'';
+  h+=`<div class="sec">시장</div><div class="card">${mk||'<span class="muted">요약 없음</span>'}</div>`;
   h+=`<div class="sec">주도 업종 상위 10</div>`;
   day.inds.slice(0,10).forEach((r,i)=>{
     const p=pv&&rk[r.ind]?rk[r.ind][di-1]:null;
@@ -131,7 +135,7 @@ function renderOv(day){
    <div class="muted">${S.idx.dates.length<3?'데이터가 쌓이면 추이가 선명해집니다.':''}</div></div>`;
   const cnt=s=>day.stocks.filter(r=>r.stage==s).length;
   h+=`<div class="sec">단계 요약</div><div class="card"><div class="chips">
-   <span class="chip" onclick="goSt('확정')">확정 ${cnt('확정')}</span><span class="chip" onclick="goSt('후보')">후보 ${cnt('후보')}</span>
+   <span class="chip" onclick="goSt('확정')">확정 ${cnt('확정')}</span><span class="chip" onclick="goSt('후보')">${rg=='약세'?'후보(관찰)':'후보'} ${cnt('후보')}</span>
    <span class="chip" onclick="goSt('이익선행')">이익선행 ${cnt('이익선행')}</span></div></div>`;
   $('#main').innerHTML=h;
   if(window.Chart){
@@ -149,11 +153,12 @@ function renderSt(day){
   if(S.stFilter=='후보이상')rows=rows.filter(r=>r.stage=='확정'||r.stage=='후보');
   else if(S.stFilter!='전체')rows=rows.filter(r=>r.stage==S.stFilter);
   if(S.ind)rows=rows.filter(r=>r.ind==S.ind);
+  if(S.noSmall)rows=rows.filter(r=>r.tier!='소형');
   if(S.q){const q=S.q.toLowerCase();rows=day.stocks.filter(r=>r.name.toLowerCase().includes(q)||r.code.includes(q)||r.ind.includes(S.q))}
   const key={score:r=>-r.score,RS:r=>-r.RS,eps:r=>-(r.eps_3m??-9),mcap:r=>-r.mcap,val:r=>-r.val_ratio}[S.sort];
   rows=[...rows].sort((a,b)=>key(a)-key(b));
   let h=`<div class="card" style="margin-top:4px"><input id="q" placeholder="종목명, 코드, 업종 검색" value="${esc(S.q)}" style="width:100%">
-   <div class="chips">${F.map(f=>`<span class="chip ${S.stFilter==f&&!S.q?'on':''}" onclick="setF('${f}')">${f=='후보이상'?'후보 이상':f}</span>`).join('')}</div>
+   <div class="chips">${F.map(f=>`<span class="chip ${S.stFilter==f&&!S.q?'on':''}" onclick="setF('${f}')">${f=='후보이상'?'후보 이상':f}</span>`).join('')}<span class="chip ${S.noSmall?'on':''}" onclick="S.noSmall=!S.noSmall;render()">소형 제외</span></div>
    <div class="row"><span class="muted">${S.ind?`업종: ${esc(S.ind)} <a href="javascript:goInd(null)">해제</a>, `:''}${rows.length}개</span>
    <select id="sort"><option value="score">점수순</option><option value="RS">RS순</option><option value="eps">EPS 상향순</option><option value="val">거래대금 증가순</option><option value="mcap">시총순</option></select></div></div>`;
   h+=rows.slice(0,200).map(stockCard).join('')||'<div class="empty">해당 종목 없음</div>';
@@ -192,8 +197,9 @@ async function openStock(code){
   else{
     const g=[['RS',r.RS],['1M',pct(r.r1m)],['3M',pct(r.r3m)],['12M',pct(r.r12m)],['52주 고점 대비',Math.round(r.pct_hi*100)+'%'],['RS선(1년 고점 대비)',Math.round(r.rsl_hi*100)+'%'],
      ['거래대금 20일',num(r.val20)+'억'],['거래대금 증가',(+r.val_ratio).toFixed(2)+'배'],['EPS27 1개월',r.has_cns?pct(r.eps_1m,1):'없음'],['EPS27 3개월',r.has_cns?pct(r.eps_3m,1):'없음'],
-     ['외인 20일',sgn(r.frgn20)+'억'],['기관 20일',sgn(r.inst20)+'억'],['외국인 지분율',r.for_rate==null?'-':(+r.for_rate).toFixed(1)+'%'],['시총',num(r.mcap)+'억']];
-    h=`<div class="t" style="font-size:18px">${esc(r.name)} <span class="muted">${r.code}, ${esc(r.ind)}, ${r.mkt}</span>${badge(r.stage)}</div>
+     ['외인 20일',sgn(r.frgn20)+'억'],['기관 20일',sgn(r.inst20)+'억'],['외국인 지분율',r.for_rate==null?'-':(+r.for_rate).toFixed(1)+'%'],['시총',num(r.mcap)+'억'],
+     ['50일선 괴리',r.gap50==null?'-':pct(r.gap50)],['지수 저점 이후',r.st_since==null?'-':pct(r.st_since)+' (지수 '+pct(r.ix_since)+')']];
+    h=`<div class="t" style="font-size:18px">${esc(r.name)} <span class="muted">${r.code}, ${esc(r.ind)}, ${r.mkt}</span>${badge(stLabel(r))}${tags(r)}</div>
     <div class="grid">${g.map(([k,v])=>`<div><span>${k}</span> <b class="mono">${v}</b></div>`).join('')}</div>`;
   }
   if(rs)h+=`<div class="sec">상승 이유 ${badge(rs.verdict)}</div><div class="n">동인: ${esc((rs.drivers||[]).join(', '))} | 확인 ${ymd(rs.last_checked)}</div><div class="d" style="color:var(--fg)">${esc(rs.text)}</div>${(rs.links||[]).map(l=>`<a class="btn" target="_blank" rel="noopener" href="${esc(l.url)}">${esc(l.label||'출처')}</a>`).join('')}`;
