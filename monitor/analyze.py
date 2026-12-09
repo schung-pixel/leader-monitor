@@ -1,0 +1,166 @@
+"""지표 계산, 단계 판정, 업종 집계, 전일 비교."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+# ------------------------------------------------------------------ 기준값
+RS_MIN = 80            # 후보 RS 하한
+RSL_MIN = 0.95         # RS선이 1년 고점의 95% 이상
+VAL_MIN = 30           # 20일 평균 거래대금(억원)
+HI_CONFIRM = 0.90      # 확정: 52주 고점의 90% 이상
+LEAD_EPS_3M = 0.10     # 이익 선행형: 2027 EPS 3개월 +10% 이상
+IND_MIN_N = 4          # 업종 집계 최소 종목 수
+
+
+def stock_metrics(bars: dict, idx: dict, uni: pd.DataFrame, asof: str) -> pd.DataFrame:
+    ix = {k: v[v.date <= asof].set_index("date")["c"] for k, v in idx.items()}
+    rows = []
+    u = uni.set_index("code")
+    for code, df in bars.items():
+        df = df[df.date <= asof].copy()
+        df = df.replace(0, np.nan).dropna(subset=["c", "h"]).set_index("date")
+        if len(df) < 70 or df.index[-1] != asof:
+            continue
+        c = df.c
+        mk = u.loc[code, "mkt"]
+        ixs = ix[mk].reindex(c.index).ffill()
+
+        def ret(n):
+            n = min(n, len(c) - 1)
+            return c.iloc[-1] / c.iloc[-n - 1] - 1
+
+        h = df.h.tail(250)
+        rsl = (c / ixs).tail(250)
+        amt = (df.amt if "amt" in df and df.amt.notna().all() else df.c * df.v) / 1e8
+        v20 = df.v.tail(20).mean()
+        rows.append(dict(
+            code=code, name=u.loc[code, "name"], mkt=mk, mcap=u.loc[code, "mcap"],
+            close=c.iloc[-1], chg1d=ret(1), r1m=ret(21), r3m=ret(63), r6m=ret(126), r12m=ret(250),
+            rs_raw=0.4 * ret(63) + 0.2 * ret(126) + 0.2 * ret(189) + 0.2 * ret(250),
+            pct_hi=c.iloc[-1] / h.max(),
+            newhi_today=bool(df.h.iloc[-1] >= h.max() * 0.999),
+            newhi10=bool(h.tail(10).max() >= h.max() * 0.999),
+            rsl_hi=rsl.iloc[-1] / rsl.max(),
+            rsl_newhi5=bool(rsl.tail(5).max() >= rsl.max() * 0.999),
+            above50=bool(c.iloc[-1] > c.tail(50).mean()),
+            val20=amt.tail(20).mean(),
+            val_ratio=amt.tail(20).mean() / amt.tail(120).mean(),
+            vol_today_ratio=df.v.iloc[-1] / v20 if v20 else np.nan,
+        ))
+    r = pd.DataFrame(rows)
+    r["RS"] = (r.rs_raw.rank(pct=True) * 99).round().clip(1, 99).astype(int)
+    return r
+
+
+def add_consensus(r: pd.DataFrame, cns: pd.DataFrame) -> pd.DataFrame:
+    m = r.merge(cns, on="code", how="left")
+
+    def chg(a, b):
+        if a not in m or b not in m:
+            return np.nan
+        ok = m[b].notna() & m[a].notna() & (m[b].abs() > 0)
+        return np.where(ok, (m[a] - m[b]) / m[b].abs(), np.nan)
+
+    m["eps_1w"] = chg("eps27_now", "eps27_1w")
+    m["eps_1m"] = chg("eps27_now", "eps27_1m")
+    m["eps_3m"] = chg("eps27_now", "eps27_3m")
+    m["op_3m"] = chg("op27_now", "op27_3m")
+    m["has_cns"] = m.get("eps27_now", pd.Series(index=m.index, dtype=float)).notna()
+    return m
+
+
+def stages(m: pd.DataFrame) -> pd.DataFrame:
+    cand = (m.RS >= RS_MIN) & (m.rsl_hi >= RSL_MIN) & (m.val20 >= VAL_MIN) & m.above50
+    ind_cnt = m[cand].groupby("ind").code.transform("size")
+    m["ind_peers"] = ind_cnt.reindex(m.index).fillna(0).astype(int)
+    flow_ok = (m.get("frgn20", 0).fillna(0) > 0) | (m.get("inst20", 0).fillna(0) > 0) if "frgn20" in m else True
+    conf = cand & (m.pct_hi >= HI_CONFIRM) & (m.eps_3m > 0) & (m.ind_peers >= 3) & flow_ok
+    lead = (m.eps_3m >= LEAD_EPS_3M) & (m.eps_1m >= 0) & (m.val20 >= VAL_MIN) & (m.RS < RS_MIN)
+    m["stage"] = np.select([conf, cand, lead], ["확정", "후보", "이익선행"], default="")
+    m["eps_note"] = np.where(m.has_cns, "", "컨센서스 없음")
+    sc = (m.RS + m.rsl_newhi5 * 10 + m.newhi10 * 5 + m.val_ratio.clip(0, 3) * 5
+          + m.eps_3m.fillna(0).clip(-0.3, 0.5) * 40)
+    m["score"] = sc.round(1)
+    return m
+
+
+def industry_table(m: pd.DataFrame) -> pd.DataFrame:
+    g = m.groupby("ind")
+    t = pd.DataFrame({
+        "n": g.size(),
+        "newhi10": g.newhi10.sum(),
+        "rsl_newhi5": g.rsl_newhi5.sum(),
+        "RS_med": g.RS.median(),
+        "r1m_med": g.r1m.median(),
+        "cand": g.stage.apply(lambda s: s.isin(["후보", "확정"]).sum()),
+        "conf": g.stage.apply(lambda s: (s == "확정").sum()),
+        "eps_up": g.apply(lambda x: (x.eps_3m > 0.02).sum() / x.has_cns.sum() if x.has_cns.sum() >= 3 else np.nan,
+                          include_groups=False),
+        "eps_med": g.eps_3m.median(),
+        "val": g.val20.sum(),
+        "val_ratio": g.apply(lambda x: x.val20.sum() / (x.val20 / x.val_ratio).sum(), include_groups=False),
+    })
+    if "frgn20" in m:
+        t["frgn20"] = g.frgn20.sum()
+        t["inst20"] = g.inst20.sum()
+    t = t[t.n >= IND_MIN_N]
+    # 업종 점수: 가격 확산(신고가, RS선) + 강도(RS) + 이익(EPS 상향 비율) + 자금(거래대금 증가)
+    t["score"] = (
+        (t.newhi10 / t.n).rank(pct=True) * 25
+        + (t.rsl_newhi5 / t.n).rank(pct=True) * 20
+        + t.RS_med.rank(pct=True) * 20
+        + t.eps_up.fillna(0).rank(pct=True) * 20
+        + t.val_ratio.rank(pct=True) * 15
+    ).round(1)
+    return t.sort_values("score", ascending=False)
+
+
+def diff_vs_prev(m: pd.DataFrame, it: pd.DataFrame, prev: dict | None) -> dict:
+    """전일 상태와 비교해 변화를 정리한다."""
+    out = {"new": [], "up": [], "down": [], "out": [], "warn": [], "ind_rank": {}}
+    cur_stage = dict(zip(m.code, m.stage))
+    if prev:
+        ps = prev.get("stage", {})
+        order = {"": 0, "이익선행": 1, "후보": 2, "확정": 3}
+        for code, s in cur_stage.items():
+            p = ps.get(code, "")
+            if s and not p:
+                out["new"].append(code)
+            elif s and p and order[s] > order[p]:
+                out["up"].append(code)
+            elif s and p and order[s] < order[p]:
+                out["down"].append(code)
+        out["out"] = [c for c, p in ps.items() if p in ("후보", "확정") and not cur_stage.get(c)]
+        pr = prev.get("ind_rank", {})
+        out["ind_rank"] = {ind: pr.get(ind) for ind in it.index[:10]}
+    # 교체 경고: 후보 이상 종목 중 EPS 하향 전환, RS선 이탈, 거래량 없는 신고가
+    held = m[m.stage.isin(["후보", "확정"]) | m.code.isin(out["out"])]
+    for _, x in held.iterrows():
+        why = []
+        if pd.notna(x.eps_1m) and x.eps_1m < -0.02:
+            why.append("EPS 1개월 하향")
+        if x.rsl_hi < 0.90:
+            why.append("RS선 고점 대비 10% 이상 이탈")
+        if x.newhi_today and pd.notna(x.vol_today_ratio) and x.vol_today_ratio < 1:
+            why.append("거래량 없는 신고가")
+        if why:
+            out["warn"].append({"code": x.code, "why": why})
+    return out
+
+
+def market_state(idx: dict, asof: str) -> dict:
+    res = {}
+    for k, v in idx.items():
+        s = v[v.date <= asof].set_index("date")["c"]
+        hi = s.tail(250).max()
+        pk = s.tail(60).idxmax()
+        tr = s.loc[pk:].idxmin()
+        res[k] = {
+            "close": float(s.iloc[-1]), "chg1d": float(s.iloc[-1] / s.iloc[-2] - 1),
+            "dd_52w": float(s.iloc[-1] / hi - 1),
+            "from_trough": float(s.iloc[-1] / s[tr] - 1), "trough_date": tr,
+            "r1m": float(s.iloc[-1] / s.iloc[-22] - 1),
+            "above50": bool(s.iloc[-1] > s.tail(50).mean()),
+        }
+    return res
