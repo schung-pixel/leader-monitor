@@ -29,7 +29,7 @@ main{padding:10px 10px 84px;max-width:860px;margin:0 auto}
 .d{color:var(--mute);font-size:13.5px;margin-top:2px}
 .badge{display:inline-block;margin-left:6px;padding:0 7px;border:1.5px solid currentColor;border-radius:10px;font-size:11.5px;font-weight:700;vertical-align:2px}
 .b-확정,.b-지속형{color:var(--ok)}.b-후보{color:var(--acc)}.b-이익선행,.b-테마형{color:var(--warn)}.b-경고,.b-하락{color:var(--bad)}
-.b-신규{color:var(--vio)}.b-판단,.b-관찰{color:var(--mute)}.b-상승,.b-강세{color:var(--ok)}.b-추격,.b-약세{color:var(--bad)}.b-소형{color:var(--warn)}
+.b-신규{color:var(--vio)}.b-판단,.b-관찰{color:var(--mute)}.b-상승,.b-강세{color:var(--ok)}.b-추격,.b-약세{color:var(--bad)}.b-소형,.b-개별{color:var(--warn)}.b-업종{color:var(--ok)}.b-부분{color:var(--mute)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .chip{padding:5px 11px;border-radius:16px;background:var(--chip);border:1px solid var(--line);font-size:13.5px;cursor:pointer;user-select:none}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -96,7 +96,8 @@ async function loadDay(d){
   if(S.day[d])return S.day[d];
   const [st,ind]=await Promise.all([getText(`data/daily/${d}/stocks.csv.gz`),getText(`data/daily/${d}/industries.csv`)]);
   const inds=parseCSV(ind.replace(/^,/,'ind,'));
-  return S.day[d]={stocks:parseCSV(st),inds};
+  let drv={};try{const r=await fetch(`data/daily/${d}/industry_drivers.json`,{cache:'no-cache'});if(r.ok)drv=await r.json()}catch(e){}
+  return S.day[d]={stocks:parseCSV(st),inds,drv};
 }
 function prevDate(d){const i=S.idx.dates.indexOf(d);return i>0?S.idx.dates[i-1]:null}
 
@@ -114,6 +115,11 @@ function stockCard(r){
   <div class="n">${esc(stockLine(r))}</div></div>`;
 }
 
+function drvLine(x){
+  if(!x)return '';
+  const cs=x.contributors.slice(0,3).map(c=>`${esc(c.name)} ${c.share==null?'-':Math.round(c.share*100)+'%'}`).join(', ');
+  return `<div class="d">시총가중 1개월 ${pct(x.cw_r1m,1)}, 상승 종목 ${Math.round(x.breadth_up*100)}% | 상승 기여: ${cs} ${badge(x.pattern.split('(')[0])}</div>`;
+}
 function renderOv(day){
   const d=S.date,pv=prevDate(d),rk=S.idx.ind_hist.rank,di=S.idx.dates.indexOf(d);
   const mk=(S.idx.market[d]||[]).filter(l=>!l.startsWith('국면')).map(l=>`<div class="d" style="color:var(--fg)">${esc(l)}</div>`).join('');
@@ -129,6 +135,7 @@ function renderOv(day){
     const rs=S.reasons.items['ind:'+r.ind];
     h+=`<div class="card" onclick="goInd('${esc(r.ind)}')"><div class="row"><div class="t">${i+1}. ${esc(r.ind)}${mv}${rs?badge(rs.verdict):''}</div><div class="mono muted">${(+r.score).toFixed(0)}점</div></div>
     <div class="n">신고가 ${r.newhi10}/${r.n} | RS선 신고가 ${r.rsl_newhi5} | RS 중앙 ${(+r.RS_med).toFixed(0)} | EPS 상향 ${r.eps_up==null?'-':Math.round(r.eps_up*100)+'%'} | 거래대금 ${(+r.val_ratio).toFixed(2)}배${r.frgn20!=null?` | 외인 ${sgn(r.frgn20)}억, 기관 ${sgn(r.inst20)}억`:''}</div>
+    ${drvLine(day.drv[r.ind])}
     <div class="d">${names.length?'후보 이상: '+esc(names.join(', ')):'후보 이상 종목 없음'}${rs?'<br>'+esc(rs.text):''}</div></div>`;
   });
   h+=`<div class="sec">업종 순위 추이 (상위 5)</div><div class="card"><div class="chartbox"><canvas id="ch"></canvas></div>

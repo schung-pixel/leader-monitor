@@ -133,6 +133,47 @@ def industry_table(m: pd.DataFrame) -> pd.DataFrame:
     return t.sort_values("score", ascending=False)
 
 
+def industry_drivers(m: pd.DataFrame, it: pd.DataFrame, top: int = 10) -> dict:
+    """업종 내부 분해: 무엇이 업종을 끌어올렸는지 코드로 먼저 계산한다(원인 조사의 출발점).
+    - 기여: 1개월 전 시총 비중 x 1개월 수익률. 업종 시총가중 1개월 수익률에 대한 종목별 기여
+    - 확산도: 1개월 상승 종목 비율, 50일선 위 종목 비율
+    - 기여 상위 5개 종목의 수급과 EPS 상향 수
+    """
+    out = {}
+    for ind in it.index[:top]:
+        g = m[m.ind == ind].copy()
+        if g.empty:
+            continue
+        w0 = g.mcap / (1 + g.r1m)                       # 1개월 전 시총 근사
+        g["w0"] = w0 / w0.sum()
+        g["contrib"] = g.w0 * g.r1m
+        total = g.contrib.sum()
+        pos = g[g.contrib > 0].contrib.sum()
+        topc = g.sort_values("contrib", ascending=False).head(5)
+        out[ind] = {
+            "n": int(len(g)),
+            "cw_r1m": round(float(total), 4),                       # 업종 시총가중 1개월 수익률
+            "eq_r1m": round(float(g.r1m.median()), 4),
+            "breadth_up": round(float((g.r1m > 0).mean()), 3),       # 1개월 상승 종목 비율
+            "breadth_50": round(float(g.above50.mean()), 3),        # 50일선 위 비율
+            "top1_share": round(float(topc.contrib.iloc[0] / pos), 3) if pos > 0 else None,  # 상승 기여 중 1위 종목 몫
+            "top3_share": round(float(topc.contrib.head(3).sum() / pos), 3) if pos > 0 else None,
+            "eps_up_n": int((g.eps_3m > 0.02).sum()), "cns_n": int(g.has_cns.sum()),
+            "contributors": [{
+                "code": r.code, "name": r["name"], "tier": r.tier, "r1m": round(float(r.r1m), 4),
+                "share": round(float(r.contrib / pos), 3) if pos > 0 else None,
+                "stage": r.stage, "hot": bool(r.hot),
+                "eps_3m": None if pd.isna(r.eps_3m) else round(float(r.eps_3m), 4),
+                "frgn20": None if pd.isna(r.get("frgn20")) else round(float(r.frgn20), 1),
+                "inst20": None if pd.isna(r.get("inst20")) else round(float(r.inst20), 1),
+            } for _, r in topc.iterrows()],
+        }
+        sh = out[ind]["top3_share"]
+        out[ind]["pattern"] = ("개별 종목 효과(상위 3개가 상승 기여의 80% 이상)" if sh is not None and sh >= 0.8
+                               else "업종 확산(상승 종목 60% 이상)" if out[ind]["breadth_up"] >= 0.6 else "부분 확산")
+    return out
+
+
 def diff_vs_prev(m: pd.DataFrame, it: pd.DataFrame, prev: dict | None) -> dict:
     """전일 상태와 비교해 변화를 정리한다."""
     out = {"new": [], "up": [], "down": [], "out": [], "warn": [], "ind_rank": {}}

@@ -45,7 +45,12 @@ STOCK_COLS = [
 ]
 
 
-def build_report(asof, mk, m, it, dif, src_stat, prev_asof):
+def contrib_txt(c):
+    sh = "-" if c["share"] is None else f"{c['share'] * 100:.0f}%"
+    return f"{c['name']}({pct(c['r1m'])}, 기여 {sh})"
+
+
+def build_report(asof, mk, m, it, dif, src_stat, prev_asof, drivers=None):
     L = [f"# 주도업종 모니터 {asof[:4]}-{asof[4:6]}-{asof[6:]}", ""]
     L.append("## 시장")
     bull = m.regime.iloc[0] == "강세"
@@ -76,6 +81,16 @@ def build_report(asof, mk, m, it, dif, src_stat, prev_asof):
         hdr += " 외인/기관20일(억) |"
     L += [hdr, "|" + "---|" * (hdr.count("|") - 1)] + rows
     L.append("")
+
+    if drivers:
+        L.append("## 업종 내부 분해 (상위 5개, 원인 조사의 출발점)")
+        for ind in list(drivers)[:5]:
+            d = drivers[ind]
+            cs = ", ".join(contrib_txt(c) for c in d["contributors"][:5])
+            L.append(f"- {ind}: 시총가중 1개월 {pct(d['cw_r1m'], 1)}, 상승 종목 {d['breadth_up']*100:.0f}%, "
+                     f"50일선 위 {d['breadth_50']*100:.0f}%, {d['pattern']}. 기여 상위: {cs}. "
+                     f"EPS 상향 {d['eps_up_n']}/{d['cns_n']}개(컨센서스 보유 기준)")
+        L.append("")
 
     def sect(title, df, n):
         L.append(f"## {title} ({len(df)}개)")
@@ -161,6 +176,7 @@ def main():
     bull = bool(idx["KOSPI"][idx["KOSPI"].date <= asof].c.iloc[-1] > idx["KOSPI"][idx["KOSPI"].date <= asof].c.tail(50).mean())
     m = A.stages(m, bull)
     it = A.industry_table(m)
+    drivers = A.industry_drivers(m, it)
 
     state_f = DATA / "state.json"
     prev = json.loads(state_f.read_text()) if state_f.exists() else None
@@ -171,11 +187,12 @@ def main():
 
     s = pd.Series(src).value_counts().to_dict()
     src_stat = ", ".join(f"{k} {v}" for k, v in s.items()) + f" / 종목목록 {uni_src}"
-    rep = build_report(asof, mk, m, it, dif, src_stat, prev.get("asof") if prev else None)
+    rep = build_report(asof, mk, m, it, dif, src_stat, prev.get("asof") if prev else None, drivers)
 
     m.drop(columns=[c for c in m.columns if c.startswith(("eps26", "op26"))], errors="ignore") \
         .to_csv(out_dir / "stocks.csv.gz", index=False, compression="gzip", float_format="%.4f")
     it.to_csv(out_dir / "industries.csv", float_format="%.4f")
+    (out_dir / "industry_drivers.json").write_text(json.dumps(drivers, ensure_ascii=False, indent=1), encoding="utf-8")
     (out_dir / "report.md").write_text(rep, encoding="utf-8")
     new_state = {
         "asof": asof,
