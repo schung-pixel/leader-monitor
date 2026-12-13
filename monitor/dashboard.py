@@ -29,6 +29,7 @@ def market_lines(d: Path) -> list[str]:
 def main():
     dates = sorted(p.name for p in DAILY.iterdir() if (p / "stocks.csv.gz").exists())
     market, ind_rank, ind_score, stage_hist, names = {}, {}, {}, {}, {}
+    th_rank, th_score, meta = {}, {}, {}
     for i, dt in enumerate(dates):
         d = DAILY / dt
         try:
@@ -39,6 +40,13 @@ def main():
         for r, (ind, row) in enumerate(it.head(30).iterrows(), 1):
             ind_rank.setdefault(ind, [None] * len(dates))[i] = r
             ind_score.setdefault(ind, [None] * len(dates))[i] = round(float(row.score), 1)
+        if (d / "themes.csv").exists():
+            tt = pd.read_csv(d / "themes.csv", index_col=0)
+            for r, (name, row) in enumerate(tt.head(40).iterrows(), 1):
+                th_rank.setdefault(name, [None] * len(dates))[i] = r
+                th_score.setdefault(name, [None] * len(dates))[i] = round(float(row.score), 1)
+        if (d / "meta.json").exists():
+            meta[dt] = json.loads((d / "meta.json").read_text(encoding="utf-8"))
         m = pd.read_csv(d / "stocks.csv.gz", dtype={"code": str}, usecols=["code", "name", "ind", "stage"])
         m["stage"] = m.stage.fillna("")
         for code, nm, ind, st in m[m.stage != ""].itertuples(index=False):
@@ -47,11 +55,16 @@ def main():
     for k in ind_rank:            # 길이 맞추기(새 업종이 늦게 들어온 경우)
         ind_rank[k] += [None] * (len(dates) - len(ind_rank[k]))
         ind_score[k] += [None] * (len(dates) - len(ind_score[k]))
+    for k in th_rank:
+        th_rank[k] += [None] * (len(dates) - len(th_rank[k]))
+        th_score[k] += [None] * (len(dates) - len(th_score[k]))
     out = {
         "dates": dates,
         "latest": dates[-1] if dates else None,
         "market": market,
         "ind_hist": {"rank": ind_rank, "score": ind_score},
+        "theme_hist": {"rank": th_rank, "score": th_score},
+        "meta": meta,
         "stage_hist": {c: {"name": names[c][0], "ind": names[c][1], "days": v} for c, v in stage_hist.items()},
     }
     OUT.mkdir(parents=True, exist_ok=True)

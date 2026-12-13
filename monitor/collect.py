@@ -132,14 +132,21 @@ def bars_naver(sym: str, n: int = BARS) -> pd.DataFrame | None:
     return df
 
 
-def investor_nh(code: str) -> dict:
+def investor_nh(code: str, asof: str | None = None) -> dict:
     from nhplug import call
 
-    d = call("/krstock/quote/v1/currentInvestor", {"market_cd": "KRX", "iem_cd": code, "array_cnt": "20"})
+    d = call("/krstock/quote/v1/currentInvestor", {"market_cd": "KRX", "iem_cd": code, "array_cnt": "25"})
     rows = d.get("Output_0") or []
     if not rows:
         return {}
     df = pd.DataFrame(rows)
+    if asof and "bsop_date1" in df:                       # 기준일 이후(장중 포함) 행 제외
+        dt = df["bsop_date1"].astype(str).str.strip()
+        if dt.str.fullmatch(r"\d{8}").all():
+            df = df[dt <= asof]
+    df = df.head(20).reset_index(drop=True)
+    if df.empty:
+        return {}
     for c in ("stck_prpr", "frgn_ntby_qty", "gigwan", "for_rate"):
         df[c] = pd.to_numeric(df.get(c), errors="coerce")
     px = df.stck_prpr
@@ -155,7 +162,7 @@ def investor_nh(code: str) -> dict:
     }
 
 
-def collect_bars(uni: pd.DataFrame, use_nh: bool) -> tuple[dict, dict, dict]:
+def collect_bars(uni: pd.DataFrame, use_nh: bool, asof: str | None = None) -> tuple[dict, dict, dict]:
     bars, src, inv = {}, {}, {}
     codes = list(uni.code)
     if use_nh:
@@ -172,7 +179,7 @@ def collect_bars(uni: pd.DataFrame, use_nh: bool) -> tuple[dict, dict, dict]:
         def one(code):
             try:
                 df, why = bars_nh(code)
-                iv = investor_nh(code)
+                iv = investor_nh(code, asof)
                 return code, df, why, iv, None
             except NhplugError as e:
                 return code, None, f"err:{e.category}", {}, e
@@ -234,6 +241,35 @@ def industries_naver() -> dict:
     with ThreadPoolExecutor(6) as ex:
         for r in ex.map(one, g):
             out.update(r)
+    return out
+
+
+def themes_naver() -> dict:
+    """네이버 테마 구성. 반환: {테마명: [종목코드]} (우선주, ETF 등도 포함된 원본 구성)."""
+    groups, p = [], 1
+    while True:
+        j = _get("https://m.stock.naver.com/api/stocks/theme", {"page": p, "pageSize": 100})
+        g = j.get("groups", [])
+        groups += g
+        if len(g) < 100:
+            break
+        p += 1
+
+    def one(grp):
+        codes, q = [], 1
+        while True:
+            j = _get(f"https://m.stock.naver.com/api/stocks/theme/{grp['no']}", {"page": q, "pageSize": 100})
+            st = j.get("stocks", [])
+            codes += [x["itemCode"] for x in st]
+            if len(st) < 100:
+                return grp["name"].strip(), codes
+            q += 1
+
+    out = {}
+    with ThreadPoolExecutor(6) as ex:
+        for name, codes in ex.map(one, groups):
+            if codes:
+                out[name] = codes
     return out
 
 

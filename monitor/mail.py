@@ -3,7 +3,7 @@
 사용: python -m monitor.mail --asof YYYYMMDD [--notes notes.json] --out /tmp/mail
 notes.json(선택, Claude가 작성):
   {"headline": "한 줄 요약", "bullets": ["해석 1", ...],
-   "industry_notes": {"업종명": "한 줄"}, "stock_notes": {"종목코드": "한 줄"},
+   "theme_notes": {"테마명": "한 줄"}, "industry_notes": {"업종명": "한 줄"}, "stock_notes": {"종목코드": "한 줄"},
    "reasons": [{"kind": "업종|종목", "target": "이름", "drivers": ["실적", "정책"],
                 "verdict": "지속형|테마형|판단 보류", "text": "1~2문장", "status": "신규 조사|기존 유지",
                 "links": [{"label": "출처명", "url": "https://..."}]}],
@@ -19,6 +19,8 @@ import json
 from pathlib import Path
 
 import pandas as pd
+
+from .history import prev_state
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO_URL = "https://github.com/schung-pixel/leader-monitor"
@@ -83,10 +85,17 @@ def build(asof: str, notes: dict):
     regime = m.regime.iloc[0] if len(m) and m.regime.iloc[0] else ""
     cand_tag = "관찰" if regime == "약세" else "후보"
     it = pd.read_csv(d / "industries.csv", index_col=0)
-    st = json.loads((ROOT / "data" / "state.json").read_text())
-    prev = st.get("prev") or {}
+    prev = prev_state(asof) or {}
     prev_rank = prev.get("ind_rank", {})
+    prev_trank = prev.get("theme_rank", {})
     prev_stage = prev.get("stage", {})
+    tt = pd.read_csv(d / "themes.csv", index_col=0) if (d / "themes.csv").exists() else pd.DataFrame()
+    tdrv = json.loads((d / "theme_drivers.json").read_text(encoding="utf-8")) if (d / "theme_drivers.json").exists() else {}
+    for col in ("theme", "themes"):
+        m[col] = m[col].fillna("") if col in m else ""
+    tmem = json.loads((d / "theme_members.json").read_text(encoding="utf-8")) if (d / "theme_members.json").exists() else {}
+    tnote = notes.get("theme_notes", {})
+    top_name = tt.index[0] if len(tt) else it.index[0]
     nm = dict(zip(m.code, m.name))
     inote = notes.get("industry_notes", {})
     snote = notes.get("stock_notes", {})
@@ -95,7 +104,7 @@ def build(asof: str, notes: dict):
     H, T = [], []
     H.append(f'<div style="{WRAP}">')
     H.append(f'<p style="margin:0;font-size:13px;opacity:.7;">주도업종 모니터 | 기준 {ymd} 종가</p>')
-    head = notes.get("headline") or f"주도 업종 1위 {it.index[0]}"
+    head = notes.get("headline") or f"주도 {'테마' if len(tt) else '업종'} 1위 {top_name}"
     H.append(f'<p style="margin:4px 0 0;font-size:19px;font-weight:800;">{esc(head)}</p>')
     T += [f"주도업종 모니터 | 기준 {ymd} 종가", head]
     if regime:
@@ -142,24 +151,45 @@ def build(asof: str, notes: dict):
             T += links_txt(w.get("links"))
         T.append("")
 
-    # 업종
-    H.append(f'<p style="{H2}">주도 업종 상위 5</p>')
-    T.append("■ 주도 업종 상위 5")
-    cand_by_ind = m[m.stage.isin(["확정", "후보"])].sort_values("score", ascending=False).groupby("ind").name.apply(list)
-    for i, (ind, r) in enumerate(it.head(5).iterrows(), 1):
-        pr = prev_rank.get(ind)
-        mv = "" if not prev else (badge("신규") if not pr else (f" (전일 {pr}위)"))
-        eps = "-" if pd.isna(r.eps_up) else f"{r.eps_up * 100:.0f}%"
-        line = (f"점수 {r.score:.0f} | 신고가 {int(r.newhi10)}/{int(r.n)} | RS선 신고가 {int(r.rsl_newhi5)} | "
-                f"RS 중앙 {r.RS_med:.0f} | EPS 상향 {eps} | 거래대금 {r.val_ratio:.2f}배")
-        if "frgn20" in r and pd.notna(r.frgn20):
-            line += f" | 외인 {r.frgn20:+,.0f}억, 기관 {r.inst20:+,.0f}억"
-        names = cand_by_ind.get(ind, [])
-        desc = inote.get(ind) or (f"후보 이상: {', '.join(names[:6])}" if names else "후보 이상 종목 없음")
-        H.append(f'<div style="{ITEM}"><p style="{TITLE}">{i}. {esc(ind)}{mv if mv.startswith("<") else esc(mv)}</p>'
-                 f'<p style="{NUM}">{esc(line)}</p><p style="{DESC}">{esc(desc)}</p></div>')
-        T += [f"{i}. {ind}{'' if mv.startswith('<') else mv}{' [신규]' if mv.startswith('<') else ''}", f"   {line}", f"   {desc}"]
-    T.append("")
+    def group_sec(title, table, n, prev_r, has_prev, notes_by, drv, members_of):
+        H.append(f'<p style="{H2}">{esc(title)}</p>')
+        T.append(f"■ {title}")
+        for i, (name, r) in enumerate(table.head(n).iterrows(), 1):
+            pr = prev_r.get(name)
+            mv = "" if not has_prev else (badge("신규") if not pr else (f" (전일 {pr}위)"))
+            eps = "-" if pd.isna(r.eps_up) else f"{r.eps_up * 100:.0f}%"
+            line = (f"점수 {r.score:.0f} | 신고가 {int(r.newhi10)}/{int(r.n)} | RS선 신고가 {int(r.rsl_newhi5)} | "
+                    f"RS 중앙 {r.RS_med:.0f} | EPS 상향 {eps} | 거래대금 {r.val_ratio:.2f}배")
+            if "frgn20" in r and pd.notna(r.frgn20):
+                line += f" | 외인 {r.frgn20:+,.0f}억, 기관 {r.inst20:+,.0f}억"
+            x = drv.get(name)
+            dline = ""
+            if x:
+                cs = ", ".join(c["name"] + " " + ("-" if c["share"] is None else f"{c['share'] * 100:.0f}%")
+                               for c in x["contributors"][:3])
+                dline = f"{x['pattern'].split('(')[0]} | 시총가중 1개월 {pct(x['cw_r1m'], 1)}, 상승 종목 {x['breadth_up'] * 100:.0f}% | 상승 기여: {cs}"
+            names = members_of(name)
+            desc = notes_by.get(name) or (f"후보 이상: {', '.join(names[:6])}" if names else "후보 이상 종목 없음")
+            sim = r.get("similar") if "similar" in r else ""
+            if isinstance(sim, str) and sim:
+                desc += f" (묶인 테마: {sim.replace(' | ', ', ')})"
+            H.append(f'<div style="{ITEM}"><p style="{TITLE}">{i}. {esc(name)}{mv if mv.startswith("<") else esc(mv)}</p>'
+                     f'<p style="{NUM}">{esc(line)}</p>' + (f'<p style="{DESC}opacity:1;">{esc(dline)}</p>' if dline else "")
+                     + f'<p style="{DESC}">{esc(desc)}</p></div>')
+            T.extend([f"{i}. {name}{'' if mv.startswith('<') else mv}{' [신규]' if mv.startswith('<') else ''}", f"   {line}"])
+            T.extend(([f"   {dline}"] if dline else []) + [f"   {desc}"])
+        T.append("")
+
+    cands = m[m.stage.isin(["확정", "후보"])].sort_values("score", ascending=False)
+    idrv = json.loads((d / "industry_drivers.json").read_text(encoding="utf-8")) if (d / "industry_drivers.json").exists() else {}
+    if len(tt):
+        group_sec("주도 테마 상위 5", tt, 5, prev_trank, bool(prev_trank), tnote, tdrv,
+                  lambda k: list(cands[cands.code.isin(tmem.get(k, []))].name))
+        group_sec("주도 업종 상위 3 (보조)", it, 3, prev_rank, bool(prev), inote, idrv,
+                  lambda k: list(cands[cands.ind == k].name))
+    else:
+        group_sec("주도 업종 상위 5", it, 5, prev_rank, bool(prev), inote, idrv,
+                  lambda k: list(cands[cands.ind == k].name))
 
     def stock_sec(title, df, n, tag):
         H.append(f'<p style="{H2}">{esc(title)} ({len(df)}개)</p>')
@@ -177,9 +207,9 @@ def build(asof: str, notes: dict):
                 extra = badge("상승" if (ps, r.stage) in (("후보", "확정"), ("이익선행", "후보"), ("이익선행", "확정")) else "하락")
             desc = snote.get(r.code, "")
             H.append(f'<div style="{ITEM}"><p style="{TITLE}">{esc(r["name"])} <span style="font-weight:400;font-size:13px;opacity:.7;">'
-                     f'{esc(r.ind)}, 시총 {r.mcap:,.0f}억</span>{badge(tag)}{badge("추격 위험") if r.hot else ""}{extra}</p>'
+                     f'{esc(r.theme or r.ind)}, 시총 {r.mcap:,.0f}억</span>{badge(tag)}{badge("추격 위험") if r.hot else ""}{extra}</p>'
                      f'<p style="{NUM}">{esc(stock_line(r))}</p>' + (f'<p style="{DESC}">{esc(desc)}</p>' if desc else "") + "</div>")
-            T.append(f"- {r['name']}({r.ind}, 시총 {r.mcap:,.0f}억) [{tag}]{' [추격 위험]' if r.hot else ''}{' [신규]' if prev and not ps else ''}")
+            T.append(f"- {r['name']}({r.theme or r.ind}, 시총 {r.mcap:,.0f}억) [{tag}]{' [추격 위험]' if r.hot else ''}{' [신규]' if prev and not ps else ''}")
             T.append(f"   {stock_line(r)}")
             if desc:
                 T.append(f"   {desc}")
@@ -224,7 +254,7 @@ def build(asof: str, notes: dict):
 
     n_conf = (m.stage == "확정").sum()
     n_cand = (m.stage == "후보").sum()
-    subject = (f"[주도업종] {asof[4:6]}/{asof[6:]} {regime + ', ' if regime else ''}1위 {it.index[0]}, "
+    subject = (f"[주도업종] {asof[4:6]}/{asof[6:]} {regime + ', ' if regime else ''}1위 {top_name}, "
                f"확정 {n_conf}, {cand_tag} {n_cand}")
     return subject, "\n".join(H), "\n".join(T)
 

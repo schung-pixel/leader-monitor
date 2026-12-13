@@ -29,7 +29,7 @@ main{padding:10px 10px 84px;max-width:860px;margin:0 auto}
 .d{color:var(--mute);font-size:13.5px;margin-top:2px}
 .badge{display:inline-block;margin-left:6px;padding:0 7px;border:1.5px solid currentColor;border-radius:10px;font-size:11.5px;font-weight:700;vertical-align:2px}
 .b-확정,.b-지속형{color:var(--ok)}.b-후보{color:var(--acc)}.b-이익선행,.b-테마형{color:var(--warn)}.b-경고,.b-하락{color:var(--bad)}
-.b-신규{color:var(--vio)}.b-판단,.b-관찰{color:var(--mute)}.b-상승,.b-강세{color:var(--ok)}.b-추격,.b-약세{color:var(--bad)}.b-소형,.b-개별{color:var(--warn)}.b-업종{color:var(--ok)}.b-부분{color:var(--mute)}
+.b-신규{color:var(--vio)}.b-판단,.b-관찰{color:var(--mute)}.b-상승,.b-강세{color:var(--ok)}.b-추격,.b-약세{color:var(--bad)}.b-소형,.b-개별{color:var(--warn)}.b-업종,.b-테마{color:var(--ok)}.b-부분{color:var(--mute)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .chip{padding:5px 11px;border-radius:16px;background:var(--chip);border:1px solid var(--line);font-size:13.5px;cursor:pointer;user-select:none}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -65,7 +65,7 @@ nav button.on{color:var(--acc)}
 </nav>
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <script>
-const S={idx:null,day:{},reasons:{items:{}},tab:'ov',date:null,stFilter:'후보이상',q:'',sort:'score',ind:null,noSmall:false};
+const S={idx:null,day:{},reasons:{items:{}},tab:'ov',date:null,stFilter:'후보이상',q:'',sort:'score',ind:null,thm:null,grp:'theme',noSmall:false};
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=(x,d=0)=>x===''||x==null||isNaN(x)?'-':(x>0?'+':'')+(x*100).toFixed(d)+'%';
@@ -83,7 +83,7 @@ function parseCSV(txt){
   if(f!==''||row.length){row.push(f);rows.push(row)}
   const h=rows.shift();
   return rows.filter(r=>r.length==h.length).map(r=>{const o={};h.forEach((k,i)=>{const v=r[i];
-    o[k]=(k=='code'||k=='name'||k=='ind'||k=='mkt'||k=='stage'||k=='eps_note'||k=='tier'||k=='regime')?v:(v===''?null:v=='True'?true:v=='False'?false:+v)});return o});
+    o[k]=(k=='code'||k=='name'||k=='ind'||k=='mkt'||k=='stage'||k=='eps_note'||k=='tier'||k=='regime'||k=='theme'||k=='themes'||k=='similar')?v:(v===''?null:v=='True'?true:v=='False'?false:+v)});return o});
 }
 async function getText(url){
   const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw new Error(url+' '+r.status);
@@ -96,8 +96,10 @@ async function loadDay(d){
   if(S.day[d])return S.day[d];
   const [st,ind]=await Promise.all([getText(`data/daily/${d}/stocks.csv.gz`),getText(`data/daily/${d}/industries.csv`)]);
   const inds=parseCSV(ind.replace(/^,/,'ind,'));
-  let drv={};try{const r=await fetch(`data/daily/${d}/industry_drivers.json`,{cache:'no-cache'});if(r.ok)drv=await r.json()}catch(e){}
-  return S.day[d]={stocks:parseCSV(st),inds,drv};
+  const opt=async(f,json)=>{try{const r=await fetch(`data/daily/${d}/${f}`,{cache:'no-cache'});if(r.ok)return json?await r.json():await r.text()}catch(e){}return null};
+  const [drv,tcsv,tdrv,tmem]=await Promise.all([opt('industry_drivers.json',1),opt('themes.csv',0),opt('theme_drivers.json',1),opt('theme_members.json',1)]);
+  const themes=tcsv?parseCSV(tcsv.replace(/^,/,'ind,')):[];
+  return S.day[d]={stocks:parseCSV(st),inds,drv:drv||{},themes,tdrv:tdrv||{},tmem:tmem||{}};
 }
 function prevDate(d){const i=S.idx.dates.indexOf(d);return i>0?S.idx.dates[i-1]:null}
 
@@ -111,7 +113,7 @@ const stLabel=r=>r.stage=='후보'&&r.regime=='약세'?'관찰':r.stage;
 const tags=r=>(r.hot?badge('추격 위험'):'')+(r.tier=='소형'?badge('소형'):'');
 function stockCard(r){
   const rs=S.reasons.items['stk:'+r.code];
-  return `<div class="card" onclick="openStock('${r.code}')"><div class="t">${esc(r.name)} <span class="muted">${esc(r.ind)}, 시총 ${num(r.mcap)}억</span>${badge(stLabel(r))}${tags(r)}${rs?badge(rs.verdict):''}</div>
+  return `<div class="card" onclick="openStock('${r.code}')"><div class="t">${esc(r.name)} <span class="muted">${esc(r.theme||r.ind)}, 시총 ${num(r.mcap)}억</span>${badge(stLabel(r))}${tags(r)}${rs?badge(rs.verdict):''}</div>
   <div class="n">${esc(stockLine(r))}</div></div>`;
 }
 
@@ -121,24 +123,30 @@ function drvLine(x){
   return `<div class="d">시총가중 1개월 ${pct(x.cw_r1m,1)}, 상승 종목 ${Math.round(x.breadth_up*100)}% | 상승 기여: ${cs} ${badge(x.pattern.split('(')[0])}</div>`;
 }
 function renderOv(day){
-  const d=S.date,pv=prevDate(d),rk=S.idx.ind_hist.rank,di=S.idx.dates.indexOf(d);
+  const d=S.date,pv=prevDate(d),di=S.idx.dates.indexOf(d);
   const mk=(S.idx.market[d]||[]).filter(l=>!l.startsWith('국면')).map(l=>`<div class="d" style="color:var(--fg)">${esc(l)}</div>`).join('');
   const cand=day.stocks.filter(r=>r.stage=='확정'||r.stage=='후보').sort((a,b)=>b.score-a.score);
   const rg=day.stocks.length&&day.stocks[0].regime;
   let h=rg?`<div class="card"><div class="t">국면 ${badge(rg)}</div><div class="d">${rg=='약세'?'코스피 50일선 아래. 확정 단계를 내지 않고 후보는 관찰 목록으로 봅니다. 과거 3년 백테스트에서 이 국면의 후보는 평균에 못 미쳤습니다.':'코스피 50일선 위. 후보 신호를 그대로 활용할 수 있는 국면입니다.'}</div></div>`:'';
   h+=`<div class="sec">시장</div><div class="card">${mk||'<span class="muted">요약 없음</span>'}</div>`;
-  h+=`<div class="sec">주도 업종 상위 10</div>`;
-  day.inds.slice(0,10).forEach((r,i)=>{
-    const p=pv&&rk[r.ind]?rk[r.ind][di-1]:null;
-    const mv=!pv?'':p==null?badge('신규'):p>i+1?`<span class="up mono"> ▲${p-i-1}</span>`:p<i+1?`<span class="dn mono"> ▼${i+1-p}</span>`:'<span class="muted"> -</span>';
-    const names=cand.filter(c=>c.ind==r.ind).slice(0,6).map(c=>c.name);
-    const rs=S.reasons.items['ind:'+r.ind];
-    h+=`<div class="card" onclick="goInd('${esc(r.ind)}')"><div class="row"><div class="t">${i+1}. ${esc(r.ind)}${mv}${rs?badge(rs.verdict):''}</div><div class="mono muted">${(+r.score).toFixed(0)}점</div></div>
+  const hasT=day.themes.length>0,mode=hasT&&S.grp=='theme'?'theme':'ind';
+  const list=mode=='theme'?day.themes:day.inds,drvs=mode=='theme'?day.tdrv:day.drv,label=mode=='theme'?'테마':'업종';
+  const rk=(mode=='theme'?(S.idx.theme_hist||{}).rank:S.idx.ind_hist.rank)||{};
+  const hasPrev=pv&&Object.values(rk).some(a=>a[di-1]!=null);
+  h+=`<div class="sec">주도 ${label} 상위 10</div>`;
+  if(hasT)h+=`<div class="chips"><span class="chip ${mode=='theme'?'on':''}" onclick="S.grp='theme';render()">테마</span><span class="chip ${mode=='ind'?'on':''}" onclick="S.grp='ind';render()">업종</span></div>`;
+  list.slice(0,10).forEach((r,i)=>{
+    const p=hasPrev&&rk[r.ind]?rk[r.ind][di-1]:null;
+    const mv=!hasPrev?'':p==null?badge('신규'):p>i+1?`<span class="up mono"> ▲${p-i-1}</span>`:p<i+1?`<span class="dn mono"> ▼${i+1-p}</span>`:'<span class="muted"> -</span>';
+    const mem=mode=='theme'?new Set(day.tmem[r.ind]||[]):null;
+    const names=cand.filter(c=>mem?mem.has(c.code):c.ind==r.ind).slice(0,6).map(c=>c.name);
+    const rs=S.reasons.items[(mode=='theme'?'thm:':'ind:')+r.ind];
+    h+=`<div class="card" data-k="${esc(r.ind)}" onclick="${mode=='theme'?'goThm':'goInd'}(this.dataset.k)"><div class="row"><div class="t">${i+1}. ${esc(r.ind)}${mv}${rs?badge(rs.verdict):''}</div><div class="mono muted">${(+r.score).toFixed(0)}점</div></div>
     <div class="n">신고가 ${r.newhi10}/${r.n} | RS선 신고가 ${r.rsl_newhi5} | RS 중앙 ${(+r.RS_med).toFixed(0)} | EPS 상향 ${r.eps_up==null?'-':Math.round(r.eps_up*100)+'%'} | 거래대금 ${(+r.val_ratio).toFixed(2)}배${r.frgn20!=null?` | 외인 ${sgn(r.frgn20)}억, 기관 ${sgn(r.inst20)}억`:''}</div>
-    ${drvLine(day.drv[r.ind])}
-    <div class="d">${names.length?'후보 이상: '+esc(names.join(', ')):'후보 이상 종목 없음'}${rs?'<br>'+esc(rs.text):''}</div></div>`;
+    ${drvLine(drvs[r.ind])}
+    <div class="d">${names.length?'후보 이상: '+esc(names.join(', ')):'후보 이상 종목 없음'}${r.similar?'<br>묶인 테마: '+esc(r.similar.replace(/ \| /g,', ')):''}${rs?'<br>'+esc(rs.text):''}</div></div>`;
   });
-  h+=`<div class="sec">업종 순위 추이 (상위 5)</div><div class="card"><div class="chartbox"><canvas id="ch"></canvas></div>
+  h+=`<div class="sec">${label} 순위 추이 (상위 5)</div><div class="card"><div class="chartbox"><canvas id="ch"></canvas></div>
    <div class="muted">${S.idx.dates.length<3?'데이터가 쌓이면 추이가 선명해집니다.':''}</div></div>`;
   const cnt=s=>day.stocks.filter(r=>r.stage==s).length;
   h+=`<div class="sec">단계 요약</div><div class="card"><div class="chips">
@@ -146,7 +154,7 @@ function renderOv(day){
    <span class="chip" onclick="goSt('이익선행')">이익선행 ${cnt('이익선행')}</span></div></div>`;
   $('#main').innerHTML=h;
   if(window.Chart){
-    const top=day.inds.slice(0,5).map(r=>r.ind),dates=S.idx.dates.slice(-60);
+    const top=list.slice(0,5).map(r=>r.ind),dates=S.idx.dates.slice(-60);
     const off=S.idx.dates.length-dates.length;
     new Chart($('#ch'),{type:'line',data:{labels:dates.map(x=>x.slice(4,6)+'/'+x.slice(6)),
       datasets:top.map(ind=>({label:ind,data:(rk[ind]||[]).slice(off),spanGaps:true,tension:.25,pointRadius:3}))},
@@ -160,13 +168,14 @@ function renderSt(day){
   if(S.stFilter=='후보이상')rows=rows.filter(r=>r.stage=='확정'||r.stage=='후보');
   else if(S.stFilter!='전체')rows=rows.filter(r=>r.stage==S.stFilter);
   if(S.ind)rows=rows.filter(r=>r.ind==S.ind);
+  if(S.thm){const ms=new Set(day.tmem[S.thm]||[]);rows=rows.filter(r=>ms.has(r.code))}
   if(S.noSmall)rows=rows.filter(r=>r.tier!='소형');
-  if(S.q){const q=S.q.toLowerCase();rows=day.stocks.filter(r=>r.name.toLowerCase().includes(q)||r.code.includes(q)||r.ind.includes(S.q))}
+  if(S.q){const q=S.q.toLowerCase();rows=day.stocks.filter(r=>r.name.toLowerCase().includes(q)||r.code.includes(q)||r.ind.includes(S.q)||(r.themes||'').includes(S.q))}
   const key={score:r=>-r.score,RS:r=>-r.RS,eps:r=>-(r.eps_3m??-9),mcap:r=>-r.mcap,val:r=>-r.val_ratio}[S.sort];
   rows=[...rows].sort((a,b)=>key(a)-key(b));
-  let h=`<div class="card" style="margin-top:4px"><input id="q" placeholder="종목명, 코드, 업종 검색" value="${esc(S.q)}" style="width:100%">
+  let h=`<div class="card" style="margin-top:4px"><input id="q" placeholder="종목명, 코드, 테마, 업종 검색" value="${esc(S.q)}" style="width:100%">
    <div class="chips">${F.map(f=>`<span class="chip ${S.stFilter==f&&!S.q?'on':''}" onclick="setF('${f}')">${f=='후보이상'?'후보 이상':f}</span>`).join('')}<span class="chip ${S.noSmall?'on':''}" onclick="S.noSmall=!S.noSmall;render()">소형 제외</span></div>
-   <div class="row"><span class="muted">${S.ind?`업종: ${esc(S.ind)} <a href="javascript:goInd(null)">해제</a>, `:''}${rows.length}개</span>
+   <div class="row"><span class="muted">${S.ind?`업종: ${esc(S.ind)} <a href="javascript:goInd(null)">해제</a>, `:''}${S.thm?`테마: ${esc(S.thm)} <a href="javascript:goThm(null)">해제</a>, `:''}${rows.length}개</span>
    <select id="sort"><option value="score">점수순</option><option value="RS">RS순</option><option value="eps">EPS 상향순</option><option value="val">거래대금 증가순</option><option value="mcap">시총순</option></select></div></div>`;
   h+=rows.slice(0,200).map(stockCard).join('')||'<div class="empty">해당 종목 없음</div>';
   if(rows.length>200)h+=`<div class="muted">상위 200개만 표시. 검색으로 좁혀 주십시오.</div>`;
@@ -179,8 +188,8 @@ function renderRs(){
   let h=`<div class="sec">상승 이유 기록</div><div class="muted">아침 메일 작업이 조사한 내용입니다. 최근 조사 순.${S.reasons.updated?' 갱신 '+ymd(S.reasons.updated):''}</div>`;
   if(!it.length)h+='<div class="empty">아직 기록이 없습니다. 다음 아침 메일 발송 후 채워집니다.</div>';
   for(const [k,r] of it){
-    const go=k.startsWith('stk:')?`openStock('${k.slice(4)}')`:`goInd('${esc(r.name)}')`;
-    h+=`<div class="card"><div class="t" onclick="${go}">${esc(r.name)} <span class="muted">${esc(r.kind)}</span>${badge(r.verdict||'판단 보류')}</div>
+    const go=k.startsWith('stk:')?`openStock('${k.slice(4)}')`:k.startsWith('thm:')?'goThm(this.dataset.k)':'goInd(this.dataset.k)';
+    h+=`<div class="card"><div class="t" data-k="${esc(r.name)}" onclick="${go}">${esc(r.name)} <span class="muted">${esc(r.kind)}</span>${badge(r.verdict||'판단 보류')}</div>
     <div class="n">동인: ${esc((r.drivers||[]).join(', ')||'-')} | 상태 ${esc(r.state||'-')} | 확인 ${ymd(r.last_checked)}</div>
     <div class="d" style="color:var(--fg)">${esc(r.text)}</div>${(r.links||[]).map(l=>`<a class="btn" target="_blank" rel="noopener" href="${esc(l.url)}">${esc(l.label||'출처')}</a>`).join('')}</div>`;
   }
@@ -208,6 +217,7 @@ async function openStock(code){
      ['50일선 괴리',r.gap50==null?'-':pct(r.gap50)],['지수 저점 이후',r.st_since==null?'-':pct(r.st_since)+' (지수 '+pct(r.ix_since)+')']];
     h=`<div class="t" style="font-size:18px">${esc(r.name)} <span class="muted">${r.code}, ${esc(r.ind)}, ${r.mkt}</span>${badge(stLabel(r))}${tags(r)}</div>
     <div class="grid">${g.map(([k,v])=>`<div><span>${k}</span> <b class="mono">${v}</b></div>`).join('')}</div>`;
+    if(r.themes)h+=`<div class="muted" style="margin-top:8px">소속 테마(점수순)</div><div class="chips">${r.themes.split('|').map(t=>`<span class="chip" data-k="${esc(t)}" onclick="goThm(this.dataset.k)">${esc(t)}</span>`).join('')}</div>`;
   }
   if(rs)h+=`<div class="sec">상승 이유 ${badge(rs.verdict)}</div><div class="n">동인: ${esc((rs.drivers||[]).join(', '))} | 확인 ${ymd(rs.last_checked)}</div><div class="d" style="color:var(--fg)">${esc(rs.text)}</div>${(rs.links||[]).map(l=>`<a class="btn" target="_blank" rel="noopener" href="${esc(l.url)}">${esc(l.label||'출처')}</a>`).join('')}`;
   if(sh){const ds=Object.keys(sh.days).sort();h+=`<div class="sec">단계 이력</div>`+ds.map(d=>`<div class="row"><span class="mono">${ymd(d)}</span>${badge(sh.days[d])}</div>`).join('')}
@@ -216,8 +226,9 @@ async function openStock(code){
 }
 function closeSheet(){$('#sheet').style.display='none'}
 $('#sheet').onclick=e=>{if(e.target.id=='sheet')closeSheet()};
-function goInd(ind){S.ind=ind;S.q='';S.stFilter=ind?'전체':'후보이상';S.tab='st';render()}
-function goSt(s){S.stFilter=s;S.ind=null;S.q='';S.tab='st';render()}
+function goInd(ind){S.ind=ind;S.thm=null;S.q='';S.stFilter=ind?'전체':'후보이상';S.tab='st';render()}
+function goThm(t){closeSheet();S.thm=t;S.ind=null;S.q='';S.stFilter=t?'전체':'후보이상';S.tab='st';render()}
+function goSt(s){S.stFilter=s;S.ind=null;S.thm=null;S.q='';S.tab='st';render()}
 function setF(f){S.stFilter=f;S.q='';render()}
 async function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==S.tab));
@@ -230,7 +241,7 @@ async function render(){
   }catch(e){$('#main').innerHTML=`<div class="empty">불러오지 못했습니다.<br>${esc(e.message)}</div>`}
   window.scrollTo(0,0);
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;if(S.tab!='st'){S.ind=null;S.q=''}render()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;if(S.tab!='st'){S.ind=null;S.thm=null;S.q=''}render()});
 (async()=>{
   try{
     const [idx,rs]=await Promise.all([fetch('data/dashboard/index.json',{cache:'no-cache'}).then(r=>r.json()),
@@ -240,7 +251,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.datase
     S.date=idx.dates.includes(h.get('d'))?h.get('d'):idx.latest;S.tab=h.get('t')||'ov';
     $('#date').innerHTML=[...idx.dates].reverse().map(d=>`<option value="${d}">${ymd(d)}</option>`).join('');
     $('#date').value=S.date;$('#date').onchange=e=>{S.date=e.target.value;render()};
-    $('#sub').textContent=`최신 ${ymd(idx.latest)} 종가 기준, ${idx.dates.length}거래일 누적`;
+    const lm=(idx.meta||{})[idx.latest];
+    $('#sub').textContent=`최신 ${ymd(idx.latest)} ${lm&&lm.session_complete===false?'장중 시세(종가 아님)':'종가'} 기준, ${idx.dates.length}거래일 누적`;
     render();
   }catch(e){$('#main').innerHTML=`<div class="empty">데이터를 불러오지 못했습니다.<br>${esc(e.message)}</div>`}
 })();

@@ -12,6 +12,7 @@
 | 일봉 | NH 기간별 시세(`/krstock/quote/v1/period`) | 액면분할 등 가격 단절 종목, 오류 시 네이버 수정주가 |
 | 외국인, 기관 순매수 | NH 투자자 동향(`/krstock/quote/v1/currentInvestor`) | 없음(생략) |
 | 세부 업종 | 네이버 업종 | NH 업종명 |
+| 테마 구성 | 네이버 테마(약 260개) | 없음(업종만 사용) |
 | 지수 | 네이버 | 없음 |
 | EPS 컨센서스 추이 | 와이즈리포트(FnGuide) 2027년 | 없음 |
 
@@ -24,6 +25,7 @@ NH API 앱키가 없거나 인증에 실패하면 자동으로 네이버 경로�
 - **확정**: 후보 + 52주 고점의 90% 이상 + 2027 EPS 3개월 상향 + 같은 업종 후보 3개 이상 + 외국인 또는 기관 20일 순매수
 - **이익선행**: 2027 EPS 3개월 +10% 이상, 1개월 하향 없음, RS 80 미만
 - **교체 경고**: 후보 이상 종목의 EPS 1개월 하향, RS선 고점 대비 10% 이상 이탈, 거래량 없는 신고가
+- **테마**: 대상 종목 6개 이상인 테마만 점수화. 구성이 많이 겹치면(자카드 0.4 이상 또는 작은 쪽의 70% 이상) 점수가 높은 테마로 묶음. 주 화면은 테마, 업종은 보조
 - **업종 점수**: 신고가 비율 25, RS선 신고가 비율 20, RS 중앙값 20, EPS 상향 비율 20, 거래대금 증가 15 (각 백분위)
 
 기준값은 `monitor/analyze.py` 상단에서 바꿀 수 있습니다.
@@ -32,14 +34,15 @@ NH API 앱키가 없거나 인증에 실패하면 자동으로 네이버 경로�
 
 1. 저장소 Settings → Secrets and variables → Actions에 `NHPLUG_APP_KEY`, `NHPLUG_APP_SECRET` 등록(실서버 키)
 2. Actions 탭 → daily-leader-monitor → Run workflow로 수동 실행해 확인
-3. 정기 실행: 평일 18:20 KST. 휴장일에는 최근 거래일이 오늘이 아니므로 자동 종료
+3. 정기 실행: 평일 18:20, 21:20, 00:20, 03:20 KST(GitHub 지연 대비). 종가 기준 결과가 이미 있으면 바로 종료하고, 16시 전에 실행되면 직전 거래일을 기준일로 사용
 
 ## 산출물
 
 - `data/daily/YYYYMMDD/report.md`: 요약 보고서
 - `data/daily/YYYYMMDD/stocks.csv.gz`: 종목별 전체 지표
 - `data/daily/YYYYMMDD/industries.csv`: 업종 집계
-- `data/state.json`: 전일 비교용 단계 상태
+- `data/daily/YYYYMMDD/themes.csv`, `theme_drivers.json`, `theme_members.json`: 테마 점수, 내부 분해, 구성 종목
+- `data/daily/YYYYMMDD/meta.json`: 생성 시각과 종가 기준 여부
 - `data/latest.json`: 최신 기준일
 - `data/reasons.json`: 아침 메일 작업이 조사한 상승 이유 기록
 - `data/dashboard/index.json`: 웹앱용 날짜 간 요약(업종 순위 추이, 단계 이력)
