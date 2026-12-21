@@ -7,6 +7,7 @@ notes.json(선택, Claude가 작성):
    "reasons": [{"kind": "업종|종목", "target": "이름", "drivers": ["실적", "정책"],
                 "verdict": "지속형|테마형|판단 보류", "text": "1~2문장", "status": "신규 조사|기존 유지",
                 "links": [{"label": "출처명", "url": "https://..."}]}],
+   "surge_notes": {"묶음ID": "상승 논리 한 줄"},
    "weekly": {"title": "주간 심층", "items": [{"title": "업종명", "verdict": "...", "drivers": [...],
               "body": "단락", "risks": "위험 요인", "links": [...]}]}}
 출력: <out>.html, <out>.txt, <out>.subject
@@ -21,6 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 from .history import prev_state
+from . import surge as SG
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO_URL = "https://github.com/schung-pixel/leader-monitor"
@@ -35,7 +37,8 @@ NUM = "font-size:14px;font-weight:600;margin:3px 0 0;color:#4f8fd6;"
 DESC = "font-size:14px;margin:3px 0 0;opacity:.85;"
 BTN = ("display:inline-block;margin:6px 6px 0 0;padding:8px 14px;border:1.5px solid #4f8fd6;"
        "border-radius:6px;color:#4f8fd6;font-weight:700;font-size:14px;text-decoration:none;")
-BADGE_C = {"추격 위험": "#d1453b", "관찰": "#8a8a8a", "강세": "#2e9e5b", "약세": "#d1453b",
+BADGE_C = {"주도 전 단계": "#9b59b6", "주도 전환": "#2e9e5b", "종료(주도 미전환)": "#8a8a8a", "계기 미확인": "#8a8a8a",
+           "추격 위험": "#d1453b", "관찰": "#8a8a8a", "강세": "#2e9e5b", "약세": "#d1453b",
            "지속형": "#2e9e5b", "테마형": "#c98a1b", "판단 보류": "#8a8a8a",
            "확정": "#2e9e5b", "후보": "#4f8fd6", "이익선행": "#c98a1b", "경고": "#d1453b",
            "신규": "#8a63d2", "상승": "#2e9e5b", "하락": "#d1453b"}
@@ -149,6 +152,35 @@ def build(asof: str, notes: dict):
             T += [f"- {w.get('title', '')} [{w.get('verdict') or '판단 보류'}]"] + ([f"   동인: {drv}"] if drv else [])
             T += [f"   {w.get('body', '')}"] + ([f"   위험 요인: {w['risks']}"] if w.get("risks") else [])
             T += links_txt(w.get("links"))
+        T.append("")
+
+    snotes = notes.get("surge_notes", {})
+    srows = [r for r in SG.view(asof) if r["hit_today"] or r["status"] != "추적 중" or r["elapsed"] <= SG.TRACK_DAYS]
+    if srows:
+        H.append(f'<p style="{H2}">급등 묶음 (주도 전 단계)</p>')
+        H.append(f'<p style="{DESC}">같은 논리로 묶인 종목이 하루에 여럿 급등한 흐름입니다. 주도 판정과 별개이며, 2~4주 안에 신고가와 후보가 따라오는지 추적합니다.</p>')
+        T += ["■ 급등 묶음 (주도 전 단계)", "같은 논리로 묶인 종목이 하루에 여럿 급등한 흐름. 주도 판정과 별개이며 2~4주 추적."]
+        for r in srows:
+            x = r["today"]
+            tag = "신규" if r["new_today"] else (f"D+{r['elapsed']} 재급등" if r["hit_today"] else f"D+{r['elapsed']}")
+            st = "주도 전 단계" if r["status"] == "추적 중" else r["status"]
+            b = badge(st) + (badge("신규") if r["new_today"] else "")
+            if x:
+                num = (f"{tag} | {x['n']}개 평균 {pct(x['avg_chg'], 1)} | 거래대금 {x['amt_sum']:,.0f}억 | "
+                       f"고점 대비 중앙 {x['med_pct_hi'] * 100:.0f}% | 컨센서스 {x['cns_n']}개 | 추격 위험 {x['hot_n']}개")
+                mem = ", ".join(f"{mm['name']} {pct(mm['chg1d'])}" for mm in x["members"][:8])
+            else:
+                num, mem = tag, ""
+            dl = r["last"]
+            trk = ("" if r["new_today"] or not dl else
+                   f"첫날 이후 평균 {pct(dl['ret'], 1)}, 10일 신고가 {dl['newhi10']}개, RS선 신고가 {dl['rsl_newhi5']}개, 후보 {dl['cand']}개")
+            sub = " / ".join(f"{g.get('name')}: {', '.join(g.get('members', []))}" for g in r["subgroups"]) if r["subgroups"] else ""
+            note = snotes.get(r["id"]) or r["logic"]
+            cat = (f"계기: {r['catalyst']}" + ("" if r["catalyst_confirmed"] else " (확인 안 됨)")) if r["catalyst"] else ""
+            descs = [z for z in (note, sub or (f"종목: {mem}" if mem else ""), cat, trk) if z]
+            H.append(f'<div style="{ITEM}"><p style="{TITLE}">{esc(r["name"])}{b}</p><p style="{NUM}">{esc(num)}</p>'
+                     + "".join(f'<p style="{DESC}{"opacity:1;" if i == 0 else ""}">{esc(z)}</p>' for i, z in enumerate(descs)) + "</div>")
+            T += [f"- {r['name']} [{st}]", f"   {num}"] + [f"   {z}" for z in descs]
         T.append("")
 
     def group_sec(title, table, n, prev_r, has_prev, notes_by, drv, members_of):

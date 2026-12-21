@@ -12,6 +12,7 @@ import pandas as pd
 from . import analyze as A
 from . import collect as C
 from .history import prev_state
+from . import surge as SG
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -238,6 +239,16 @@ def main():
     s = pd.Series(src).value_counts().to_dict()
     src_stat = ", ".join(f"{k} {v}" for k, v in s.items()) + f" / 종목목록 {uni_src}"
     rep = build_report(asof, mk, m, it, dif, src_stat, prev.get("asof") if prev else None, drivers, tt, tdrivers)
+    try:
+        found = SG.detect(m, th_uni)
+        SG.update(asof, m, found, sorted(idx["KOSPI"][idx["KOSPI"].date <= asof].date))
+        (out_dir / "surges.json").write_text(json.dumps(found, ensure_ascii=False, indent=1), encoding="utf-8")
+        sl = "\n".join(SG.report_lines(SG.view(asof, found))) + "\n\n"
+        k = rep.find("## 주도 테마")
+        rep = rep[:k] + sl + rep[k:] if k >= 0 else rep + "\n\n" + sl
+        C.log(f"급등 묶음 {len(found)}개")
+    except Exception as e:
+        C.log("급등 묶음 계산 실패:", e)
 
     m.drop(columns=[c for c in m.columns if c.startswith(("eps26", "op26"))], errors="ignore") \
         .to_csv(out_dir / "stocks.csv.gz", index=False, compression="gzip", float_format="%.4f")

@@ -29,7 +29,7 @@ main{padding:10px 10px 84px;max-width:860px;margin:0 auto}
 .d{color:var(--mute);font-size:13.5px;margin-top:2px}
 .badge{display:inline-block;margin-left:6px;padding:0 7px;border:1.5px solid currentColor;border-radius:10px;font-size:11.5px;font-weight:700;vertical-align:2px}
 .b-확정,.b-지속형{color:var(--ok)}.b-후보{color:var(--acc)}.b-이익선행,.b-테마형{color:var(--warn)}.b-경고,.b-하락{color:var(--bad)}
-.b-신규{color:var(--vio)}.b-판단,.b-관찰{color:var(--mute)}.b-상승,.b-강세{color:var(--ok)}.b-추격,.b-약세{color:var(--bad)}.b-소형,.b-개별{color:var(--warn)}.b-업종,.b-테마{color:var(--ok)}.b-부분{color:var(--mute)}
+.b-신규{color:var(--vio)}.b-판단,.b-관찰{color:var(--mute)}.b-상승,.b-강세{color:var(--ok)}.b-추격,.b-약세{color:var(--bad)}.b-소형,.b-개별{color:var(--warn)}.b-업종,.b-테마{color:var(--ok)}.b-부분{color:var(--mute)}.b-주도{color:var(--vio)}.b-종료\(주도{color:var(--mute)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .chip{padding:5px 11px;border-radius:16px;background:var(--chip);border:1px solid var(--line);font-size:13.5px;cursor:pointer;user-select:none}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -129,6 +129,21 @@ function renderOv(day){
   const rg=day.stocks.length&&day.stocks[0].regime;
   let h=rg?`<div class="card"><div class="t">국면 ${badge(rg)}</div><div class="d">${rg=='약세'?'코스피 50일선 아래. 확정 단계를 내지 않고 후보는 관찰 목록으로 봅니다. 과거 3년 백테스트에서 이 국면의 후보는 평균에 못 미쳤습니다.':'코스피 50일선 위. 후보 신호를 그대로 활용할 수 있는 국면입니다.'}</div></div>`:'';
   h+=`<div class="sec">시장</div><div class="card">${mk||'<span class="muted">요약 없음</span>'}</div>`;
+  const sg=d==S.idx.latest?(S.idx.surges||[]):[];
+  if(sg.length){
+    h+=`<div class="sec">급등 묶음 (주도 전 단계)</div>`;
+    sg.forEach(r=>{const x=r.today,l=r.last||{};
+      const tag=r.new_today?'신규':r.hit_today?`D+${r.elapsed} 재급등`:`D+${r.elapsed}`;
+      const st=r.status=='추적 중'?'주도 전 단계':r.status;
+      const mem=x?x.members.slice(0,8).map(m=>`${m.name} ${pct(m.chg1d)}`).join(', '):'';
+      const sub=(r.subgroups||[]).map(g=>`${g.name}: ${(g.members||[]).join(', ')}`).join(' / ');
+      h+=`<div class="card"><div class="t">${esc(r.name)}${badge(st)}${r.new_today?badge('신규'):''}</div>
+      <div class="n">${esc(tag)}${x?` | ${x.n}개 평균 ${pct(x.avg_chg,1)} | 거래대금 ${num(x.amt_sum)}억 | 고점 대비 중앙 ${Math.round(x.med_pct_hi*100)}% | 컨센서스 ${x.cns_n}개 | 추격 위험 ${x.hot_n}개`:''}</div>
+      ${r.logic?`<div class="d" style="color:var(--fg)">${esc(r.logic)}</div>`:''}
+      <div class="d">${esc(sub||(mem?'종목: '+mem:''))}</div>
+      ${r.catalyst?`<div class="d">계기: ${esc(r.catalyst)}${r.catalyst_confirmed?'':' (확인 안 됨)'}</div>`:''}
+      ${!r.new_today&&l.date?`<div class="d">첫날 이후 평균 ${pct(l.ret,1)}, 10일 신고가 ${l.newhi10}개, RS선 신고가 ${l.rsl_newhi5}개, 후보 ${l.cand}개</div>`:''}</div>`;});
+  }
   const hasT=day.themes.length>0,mode=hasT&&S.grp=='theme'?'theme':'ind';
   const list=mode=='theme'?day.themes:day.inds,drvs=mode=='theme'?day.tdrv:day.drv,label=mode=='theme'?'테마':'업종';
   const rk=(mode=='theme'?(S.idx.theme_hist||{}).rank:S.idx.ind_hist.rank)||{};

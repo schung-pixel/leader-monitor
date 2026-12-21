@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import surge as SG
+
 ROOT = Path(__file__).resolve().parent.parent
 DAILY = ROOT / "data" / "daily"
 OUT = ROOT / "data" / "dashboard"
@@ -65,6 +67,7 @@ def main():
         "ind_hist": {"rank": ind_rank, "score": ind_score},
         "theme_hist": {"rank": th_rank, "score": th_score},
         "meta": meta,
+        "surges": SG.view(dates[-1]) if dates else [],
         "stage_hist": {c: {"name": names[c][0], "ind": names[c][1], "days": v} for c, v in stage_hist.items()},
     }
     OUT.mkdir(parents=True, exist_ok=True)
