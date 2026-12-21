@@ -174,9 +174,13 @@ def build(asof: str, notes: dict):
             dl = r["last"]
             trk = ("" if r["new_today"] or not dl else
                    f"첫날 이후 평균 {pct(dl['ret'], 1)}, 10일 신고가 {dl['newhi10']}개, RS선 신고가 {dl['rsl_newhi5']}개, 후보 {dl['cand']}개")
-            sub = " / ".join(f"{g.get('name')}: {', '.join(g.get('members', []))}" for g in r["subgroups"]) if r["subgroups"] else ""
+            def _cf(g):
+                c = g.get("confirmed")
+                return "" if c is None else (" (계기 확인)" if c is True else " (계기 미확인)")
+            sub = " / ".join(f"{g.get('name')}: {', '.join(g.get('members', []))}{_cf(g)}" for g in r["subgroups"]) if r["subgroups"] else ""
             note = snotes.get(r["id"]) or r["logic"]
-            cat = (f"계기: {r['catalyst']}" + ("" if r["catalyst_confirmed"] else " (확인 안 됨)")) if r["catalyst"] else ""
+            cc = r["catalyst_confirmed"]
+            cat = (f"계기: {r['catalyst']}" + ("" if cc is True else " (일부만 확인)" if cc == "일부" else " (확인 안 됨)")) if r["catalyst"] else ""
             descs = [z for z in (note, sub or (f"종목: {mem}" if mem else ""), cat, trk) if z]
             H.append(f'<div style="{ITEM}"><p style="{TITLE}">{esc(r["name"])}{b}</p><p style="{NUM}">{esc(num)}</p>'
                      + "".join(f'<p style="{DESC}{"opacity:1;" if i == 0 else ""}">{esc(z)}</p>' for i, z in enumerate(descs)) + "</div>")

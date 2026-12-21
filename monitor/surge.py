@@ -213,5 +213,6 @@ def report_lines(rows: list[dict]) -> list[str]:
             L.append(f"  - 첫날 이후 바구니 평균 {d['ret']:+.1%}, 10일 신고가 {d['newhi10']}개, "
                      f"RS선 신고가 {d['rsl_newhi5']}개, 후보 {d['cand']}개 (주도 전환 기준 후보 {PROMOTE_CAND}개)")
         if r["catalyst"]:
-            L.append(f"  - 계기: {r['catalyst']}" + ("" if r["catalyst_confirmed"] else " (확인 안 됨)"))
+            cc = r["catalyst_confirmed"]
+            L.append(f"  - 계기: {r['catalyst']}" + ("" if cc is True else " (일부만 확인)" if cc == "일부" else " (확인 안 됨)"))
     return L

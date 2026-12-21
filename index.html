@@ -136,12 +136,12 @@ function renderOv(day){
       const tag=r.new_today?'신규':r.hit_today?`D+${r.elapsed} 재급등`:`D+${r.elapsed}`;
       const st=r.status=='추적 중'?'주도 전 단계':r.status;
       const mem=x?x.members.slice(0,8).map(m=>`${m.name} ${pct(m.chg1d)}`).join(', '):'';
-      const sub=(r.subgroups||[]).map(g=>`${g.name}: ${(g.members||[]).join(', ')}`).join(' / ');
+      const sub=(r.subgroups||[]).map(g=>`${g.name}: ${(g.members||[]).join(', ')}${g.confirmed==null?'':g.confirmed===true?' (계기 확인)':' (계기 미확인)'}`).join(' / ');
       h+=`<div class="card"><div class="t">${esc(r.name)}${badge(st)}${r.new_today?badge('신규'):''}</div>
       <div class="n">${esc(tag)}${x?` | ${x.n}개 평균 ${pct(x.avg_chg,1)} | 거래대금 ${num(x.amt_sum)}억 | 고점 대비 중앙 ${Math.round(x.med_pct_hi*100)}% | 컨센서스 ${x.cns_n}개 | 추격 위험 ${x.hot_n}개`:''}</div>
       ${r.logic?`<div class="d" style="color:var(--fg)">${esc(r.logic)}</div>`:''}
       <div class="d">${esc(sub||(mem?'종목: '+mem:''))}</div>
-      ${r.catalyst?`<div class="d">계기: ${esc(r.catalyst)}${r.catalyst_confirmed?'':' (확인 안 됨)'}</div>`:''}
+      ${r.catalyst?`<div class="d">계기: ${esc(r.catalyst)}${r.catalyst_confirmed===true?'':r.catalyst_confirmed=='일부'?' (일부만 확인)':' (확인 안 됨)'}</div>`:''}
       ${!r.new_today&&l.date?`<div class="d">첫날 이후 평균 ${pct(l.ret,1)}, 10일 신고가 ${l.newhi10}개, RS선 신고가 ${l.rsl_newhi5}개, 후보 ${l.cand}개</div>`:''}</div>`;});
   }
   const hasT=day.themes.length>0,mode=hasT&&S.grp=='theme'?'theme':'ind';
