@@ -1,0 +1,231 @@
+[
+ {
+  "members": [
+   {
+    "code": "468530",
+    "name": "프로티나",
+    "chg1d": 0.1851,
+    "amt": 795.7,
+    "pct_hi": 0.821,
+    "mcap": 9206.0,
+    "ind": "생물공학",
+    "has_cns": true,
+    "hot": true,
+    "close": 98600.0
+   },
+   {
+    "code": "340450",
+    "name": "지씨지놈",
+    "chg1d": 0.2996,
+    "amt": 696.6,
+    "pct_hi": 1.0,
+    "mcap": 2767.0,
+    "ind": "생명과학도구및서비스",
+    "has_cns": true,
+    "hot": true,
+    "close": 15140.0
+   },
+   {
+    "code": "059210",
+    "name": "메타바이오메드",
+    "chg1d": 0.1767,
+    "amt": 410.5,
+    "pct_hi": 0.939,
+    "mcap": 1153.0,
+    "ind": "건강관리장비와용품",
+    "has_cns": false,
+    "hot": true,
+    "close": 5060.0
+   },
+   {
+    "code": "394800",
+    "name": "쓰리빌리언",
+    "chg1d": 0.2073,
+    "amt": 278.8,
+    "pct_hi": 0.658,
+    "mcap": 3482.0,
+    "ind": "건강관리기술",
+    "has_cns": true,
+    "hot": true,
+    "close": 13220.0
+   },
+   {
+    "code": "493280",
+    "name": "아이엠바이오로직스",
+    "chg1d": 0.1692,
+    "amt": 256.0,
+    "pct_hi": 0.177,
+    "mcap": 2379.0,
+    "ind": "제약",
+    "has_cns": false,
+    "hot": false,
+    "close": 18380.0
+   },
+   {
+    "code": "445680",
+    "name": "큐리옥스바이오시스템즈",
+    "chg1d": 0.2969,
+    "amt": 233.3,
+    "pct_hi": 0.373,
+    "mcap": 7337.0,
+    "ind": "생명과학도구및서비스",
+    "has_cns": true,
+    "hot": false,
+    "close": 55700.0
+   },
+   {
+    "code": "038290",
+    "name": "마크로젠",
+    "chg1d": 0.2998,
+    "amt": 226.5,
+    "pct_hi": 0.909,
+    "mcap": 1606.0,
+    "ind": "생명과학도구및서비스",
+    "has_cns": true,
+    "hot": true,
+    "close": 18990.0
+   },
+   {
+    "code": "376900",
+    "name": "로킷헬스케어",
+    "chg1d": 0.1435,
+    "amt": 197.3,
+    "pct_hi": 0.168,
+    "mcap": 3970.0,
+    "ind": "건강관리장비와용품",
+    "has_cns": false,
+    "hot": true,
+    "close": 25900.0
+   },
+   {
+    "code": "475960",
+    "name": "토모큐브",
+    "chg1d": 0.2922,
+    "amt": 172.0,
+    "pct_hi": 0.61,
+    "mcap": 4271.0,
+    "ind": "생명과학도구및서비스",
+    "has_cns": false,
+    "hot": true,
+    "close": 41350.0
+   },
+   {
+    "code": "494120",
+    "name": "큐리오시스",
+    "chg1d": 0.2899,
+    "amt": 144.7,
+    "pct_hi": 0.596,
+    "mcap": 3105.0,
+    "ind": "생명과학도구및서비스",
+    "has_cns": true,
+    "hot": true,
+    "close": 26250.0
+   },
+   {
+    "code": "085660",
+    "name": "차바이오텍",
+    "chg1d": 0.1145,
+    "amt": 89.7,
+    "pct_hi": 0.37,
+    "mcap": 7595.0,
+    "ind": "건강관리업체및서비스",
+    "has_cns": false,
+    "hot": false,
+    "close": 8860.0
+   },
+   {
+    "code": "386380",
+    "name": "스카이랩스",
+    "chg1d": 0.1066,
+    "amt": 89.4,
+    "pct_hi": 0.203,
+    "mcap": 1360.0,
+    "ind": "건강관리기술",
+    "has_cns": false,
+    "hot": false,
+    "close": 7990.0
+   },
+   {
+    "code": "007570",
+    "name": "일양약품",
+    "chg1d": 0.2496,
+    "amt": 86.4,
+    "pct_hi": 0.481,
+    "mcap": 1332.0,
+    "ind": "제약",
+    "has_cns": false,
+    "hot": false,
+    "close": 7810.0
+   },
+   {
+    "code": "064550",
+    "name": "바이오니아",
+    "chg1d": 0.1084,
+    "amt": 67.0,
+    "pct_hi": 0.501,
+    "mcap": 1786.0,
+    "ind": "생물공학",
+    "has_cns": false,
+    "hot": false,
+    "close": 7770.0
+   },
+   {
+    "code": "041920",
+    "name": "메디아나",
+    "chg1d": 0.1402,
+    "amt": 50.0,
+    "pct_hi": 0.269,
+    "mcap": 1307.0,
+    "ind": "건강관리장비와용품",
+    "has_cns": false,
+    "hot": false,
+    "close": 7970.0
+   },
+   {
+    "code": "376270",
+    "name": "HEM파마",
+    "chg1d": 0.2031,
+    "amt": 31.1,
+    "pct_hi": 0.319,
+    "mcap": 1861.0,
+    "ind": "건강관리업체및서비스",
+    "has_cns": false,
+    "hot": false,
+    "close": 31100.0
+   }
+  ],
+  "n": 16,
+  "groups": [
+   {
+    "key": "업종:생명과학도구및서비스",
+    "n": 5
+   },
+   {
+    "key": "테마:의료기기",
+    "n": 5
+   },
+   {
+    "key": "테마:유전자 치료제/분석",
+    "n": 4
+   },
+   {
+    "key": "업종:건강관리장비와용품",
+    "n": 3
+   },
+   {
+    "key": "테마:의료AI",
+    "n": 3
+   },
+   {
+    "key": "테마:고령화 사회(노인복지)",
+    "n": 3
+   }
+  ],
+  "avg_chg": 0.2052,
+  "med_pct_hi": 0.491,
+  "amt_sum": 3825.0,
+  "cns_n": 6,
+  "hot_n": 8,
+  "id": "S20261221-1"
+ }
+]
