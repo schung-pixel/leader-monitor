@@ -50,8 +50,16 @@
     "rsl_newhi5": 4,
     "cand": 4,
     "med_pct_hi": 0.491
+   },
+   {
+    "date": "20261222",
+    "ret": 0.1805,
+    "newhi10": 2,
+    "rsl_newhi5": 4,
+    "cand": 4,
+    "med_pct_hi": 0.468
    }
   ],
-  "elapsed": 0
+  "elapsed": 1
  }
 }
