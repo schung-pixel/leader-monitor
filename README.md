@@ -65,3 +65,4 @@ NH API 앱키가 없거나 인증에 실패하면 자동으로 네이버 경로�
 
 - 아침 메일을 만들 때 같은 내용이 `brief/`에 자동 저장되고 푸시됩니다(`monitor/publish.py`). 끄려면 `python -m monitor.mail --no-publish`.
 - 원문 화면: https://schung-pixel.github.io/leader-monitor/brief/ , 전문 텍스트: `brief/latest.txt`, JSON: `brief/latest.json`
+- 지난 호: `brief/archive/`에 기준일별로 쌓입니다(20261222 호부터). 목록은 `archive/index.html`, `archive/list.json`
