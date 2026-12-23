@@ -40,7 +40,7 @@ BTN = ("display:inline-block;margin:6px 6px 0 0;padding:8px 14px;border:1.5px so
 BADGE_C = {"주도 전 단계": "#9b59b6", "주도 전환": "#2e9e5b", "종료(주도 미전환)": "#8a8a8a", "계기 미확인": "#8a8a8a",
            "추격 위험": "#d1453b", "관찰": "#8a8a8a", "강세": "#2e9e5b", "약세": "#d1453b",
            "지속형": "#2e9e5b", "테마형": "#c98a1b", "판단 보류": "#8a8a8a",
-           "확정": "#2e9e5b", "후보": "#4f8fd6", "이익선행": "#c98a1b", "경고": "#d1453b",
+           "확정": "#2e9e5b", "후보": "#4f8fd6", "이익선행": "#c98a1b", "경고": "#d1453b", "조건 충족": "#2e9e5b", "조건 미달": "#8a8a8a",
            "신규": "#8a63d2", "상승": "#2e9e5b", "하락": "#d1453b"}
 
 
@@ -103,6 +103,13 @@ def build(asof: str, notes: dict):
     inote = notes.get("industry_notes", {})
     snote = notes.get("stock_notes", {})
     ymd = f"{asof[:4]}-{asof[4:6]}-{asof[6:]}"
+
+    if notes.get("logics"):  # 논리 중심 축약 형식(monitor/mail_brief.py)
+        from . import mail_brief
+        h, t = mail_brief.build(asof, notes, m, regime, (d / "report.md").read_text(encoding="utf-8"))
+        subject = (f"[주도업종] {asof[4:6]}/{asof[6:]} {regime + ', ' if regime else ''}"
+                   f"{notes.get('subject') or '1위 ' + top_name}")
+        return subject, h, t
 
     H, T = [], []
     H.append(f'<div style="{WRAP}">')
