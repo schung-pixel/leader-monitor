@@ -307,6 +307,7 @@ def main():
     ap.add_argument("--asof")
     ap.add_argument("--notes")
     ap.add_argument("--out", default="/tmp/leader_mail")
+    ap.add_argument("--no-publish", action="store_true", help="공개 페이지(brief/) 자동 반영을 끔")
     a = ap.parse_args()
     asof = a.asof or json.loads((ROOT / "data" / "latest.json").read_text())["asof"]
     notes = json.loads(Path(a.notes).read_text(encoding="utf-8")) if a.notes else {}
@@ -316,6 +317,9 @@ def main():
     Path(a.out + ".subject").write_text(subj, encoding="utf-8")
     print(subj)
     print(f"{a.out}.html {len(h)}자, {a.out}.txt {len(t)}자")
+    if notes.get("logics") and not a.no_publish:
+        from . import publish
+        print("공개 페이지(brief/) 자동 반영:", publish.run(asof, subj, h, t, notes.get("headline", "")))
 
 
 if __name__ == "__main__":

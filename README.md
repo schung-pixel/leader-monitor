@@ -60,3 +60,8 @@ NH API 앱키가 없거나 인증에 실패하면 자동으로 네이버 경로�
 - 추적: data/surges/track.json(코드만 씀). 20거래일 동안 바구니 평균 수익률, 신고가, RS선 신고가, 후보 수를 매일 갱신하고, 후보가 3개 이상으로 늘면 "주도 전환", 20거래일이 지나면 "종료(주도 미전환)"로 닫습니다.
 - 명명: data/surges/names.json(아침 작업의 Claude만 씀). 상승 논리로 이름, 하위 분류, 계기를 붙입니다. 같은 이름이 두 번 나오면 data/surges/baskets.json 에 고정 바구니로 저장합니다.
 - 주도 판정(신고가, RS선, EPS)과는 별개이며, 메일과 대시보드에서 주도 테마 위에 따로 보여 줍니다.
+
+## 공개 브리핑 페이지(Muse Space 연동)
+
+- 아침 메일을 만들 때 같은 내용이 `brief/`에 자동 저장되고 푸시됩니다(`monitor/publish.py`). 끄려면 `python -m monitor.mail --no-publish`.
+- 원문 화면: https://schung-pixel.github.io/leader-monitor/brief/ , 전문 텍스트: `brief/latest.txt`, JSON: `brief/latest.json`
