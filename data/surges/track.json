@@ -66,9 +66,17 @@
     "rsl_newhi5": 5,
     "cand": 2,
     "med_pct_hi": 0.46
+   },
+   {
+    "date": "20261224",
+    "ret": 0.1264,
+    "newhi10": 2,
+    "rsl_newhi5": 5,
+    "cand": 2,
+    "med_pct_hi": 0.467
    }
   ],
-  "elapsed": 2
+  "elapsed": 3
  },
  "S20261223-1": {
   "first": "20261223",
@@ -101,8 +109,16 @@
     "rsl_newhi5": 0,
     "cand": 0,
     "med_pct_hi": 0.446
+   },
+   {
+    "date": "20261224",
+    "ret": 0.0755,
+    "newhi10": 0,
+    "rsl_newhi5": 0,
+    "cand": 0,
+    "med_pct_hi": 0.413
    }
   ],
-  "elapsed": 0
+  "elapsed": 1
  }
 }
