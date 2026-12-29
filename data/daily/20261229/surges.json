@@ -1,0 +1,183 @@
+[
+ {
+  "members": [
+   {
+    "code": "009830",
+    "name": "한화솔루션",
+    "chg1d": 0.2159,
+    "amt": 2938.8,
+    "pct_hi": 0.493,
+    "mcap": 62070.0,
+    "ind": "에너지장비및서비스",
+    "has_cns": true,
+    "hot": false,
+    "close": 27600.0
+   },
+   {
+    "code": "178320",
+    "name": "서진시스템",
+    "chg1d": 0.3116,
+    "amt": 2283.4,
+    "pct_hi": 0.422,
+    "mcap": 22399.0,
+    "ind": "전기장비",
+    "has_cns": true,
+    "hot": false,
+    "close": 35150.0
+   },
+   {
+    "code": "060720",
+    "name": "KH바텍",
+    "chg1d": 0.1423,
+    "amt": 2275.9,
+    "pct_hi": 0.972,
+    "mcap": 4937.0,
+    "ind": "핸드셋",
+    "has_cns": true,
+    "hot": true,
+    "close": 20950.0
+   },
+   {
+    "code": "010060",
+    "name": "OCI홀딩스",
+    "chg1d": 0.186,
+    "amt": 1033.4,
+    "pct_hi": 0.565,
+    "mcap": 43608.0,
+    "ind": "화학",
+    "has_cns": true,
+    "hot": false,
+    "close": 234000.0
+   },
+   {
+    "code": "322000",
+    "name": "HD현대에너지솔루션",
+    "chg1d": 0.2876,
+    "amt": 999.1,
+    "pct_hi": 0.429,
+    "mcap": 12286.0,
+    "ind": "에너지장비및서비스",
+    "has_cns": true,
+    "hot": true,
+    "close": 109700.0
+   },
+   {
+    "code": "475150",
+    "name": "SK이터닉스",
+    "chg1d": 0.1355,
+    "amt": 522.3,
+    "pct_hi": 0.425,
+    "mcap": 12673.0,
+    "ind": "에너지장비및서비스",
+    "has_cns": true,
+    "hot": false,
+    "close": 37300.0
+   },
+   {
+    "code": "486990",
+    "name": "노타",
+    "chg1d": 0.2194,
+    "amt": 489.0,
+    "pct_hi": 0.391,
+    "mcap": 5028.0,
+    "ind": "IT서비스",
+    "has_cns": true,
+    "hot": true,
+    "close": 23400.0
+   },
+   {
+    "code": "466100",
+    "name": "클로봇",
+    "chg1d": 0.1319,
+    "amt": 475.6,
+    "pct_hi": 0.369,
+    "mcap": 8948.0,
+    "ind": "기계",
+    "has_cns": false,
+    "hot": true,
+    "close": 28750.0
+   },
+   {
+    "code": "475400",
+    "name": "씨메스로보틱스",
+    "chg1d": 0.1091,
+    "amt": 215.6,
+    "pct_hi": 0.595,
+    "mcap": 3318.0,
+    "ind": "기계",
+    "has_cns": false,
+    "hot": true,
+    "close": 27950.0
+   },
+   {
+    "code": "282720",
+    "name": "금양그린파워",
+    "chg1d": 0.1475,
+    "amt": 166.7,
+    "pct_hi": 0.489,
+    "mcap": 1197.0,
+    "ind": "에너지장비및서비스",
+    "has_cns": true,
+    "hot": false,
+    "close": 9880.0
+   },
+   {
+    "code": "393890",
+    "name": "더블유씨피",
+    "chg1d": 0.1921,
+    "amt": 103.2,
+    "pct_hi": 0.177,
+    "mcap": 1298.0,
+    "ind": "전기제품",
+    "has_cns": false,
+    "hot": false,
+    "close": 3785.0
+   },
+   {
+    "code": "317330",
+    "name": "덕산테코피아",
+    "chg1d": 0.1873,
+    "amt": 11.8,
+    "pct_hi": 0.284,
+    "mcap": 1921.0,
+    "ind": "반도체와반도체장비",
+    "has_cns": false,
+    "hot": false,
+    "close": 9380.0
+   }
+  ],
+  "n": 12,
+  "groups": [
+   {
+    "key": "테마:전력저장장치(ESS)",
+    "n": 5
+   },
+   {
+    "key": "테마:태양광에너지",
+    "n": 5
+   },
+   {
+    "key": "업종:에너지장비및서비스",
+    "n": 4
+   },
+   {
+    "key": "테마:고체산화물 연료전지(SOFC)",
+    "n": 3
+   },
+   {
+    "key": "테마:지능형로봇/인공지능(AI)",
+    "n": 3
+   },
+   {
+    "key": "업종:기계",
+    "n": 2
+   }
+  ],
+  "avg_chg": 0.1888,
+  "med_pct_hi": 0.427,
+  "amt_sum": 11514.7,
+  "cns_n": 8,
+  "hot_n": 5,
+  "id": "S20261229-1"
+ }
+]
