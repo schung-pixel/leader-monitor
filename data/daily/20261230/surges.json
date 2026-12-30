@@ -1,0 +1,87 @@
+[
+ {
+  "members": [
+   {
+    "code": "000250",
+    "name": "삼천당제약",
+    "chg1d": 0.1137,
+    "amt": 845.8,
+    "pct_hi": 0.21,
+    "mcap": 60989.0,
+    "ind": "제약",
+    "has_cns": false,
+    "hot": true,
+    "close": 259500.0
+   },
+   {
+    "code": "053030",
+    "name": "바이넥스",
+    "chg1d": 0.3072,
+    "amt": 231.7,
+    "pct_hi": 0.684,
+    "mcap": 3755.0,
+    "ind": "제약",
+    "has_cns": false,
+    "hot": true,
+    "close": 11490.0
+   },
+   {
+    "code": "338220",
+    "name": "뷰노",
+    "chg1d": 0.2643,
+    "amt": 86.0,
+    "pct_hi": 0.41,
+    "mcap": 1453.0,
+    "ind": "건강관리기술",
+    "has_cns": false,
+    "hot": true,
+    "close": 10380.0
+   },
+   {
+    "code": "223250",
+    "name": "드림씨아이에스",
+    "chg1d": 0.1209,
+    "amt": 65.9,
+    "pct_hi": 0.708,
+    "mcap": 1506.0,
+    "ind": "제약",
+    "has_cns": false,
+    "hot": true,
+    "close": 6120.0
+   },
+   {
+    "code": "220100",
+    "name": "퓨쳐켐",
+    "chg1d": 0.1084,
+    "amt": 20.6,
+    "pct_hi": 0.243,
+    "mcap": 1958.0,
+    "ind": "제약",
+    "has_cns": false,
+    "hot": false,
+    "close": 6340.0
+   }
+  ],
+  "n": 5,
+  "groups": [
+   {
+    "key": "업종:제약",
+    "n": 4
+   },
+   {
+    "key": "테마:의료AI",
+    "n": 2
+   },
+   {
+    "key": "테마:바이오시밀러(복제 바이오의약품)",
+    "n": 2
+   }
+  ],
+  "avg_chg": 0.1829,
+  "med_pct_hi": 0.41,
+  "amt_sum": 1250.0,
+  "cns_n": 0,
+  "hot_n": 4,
+  "id": "S20261230-1"
+ }
+]
