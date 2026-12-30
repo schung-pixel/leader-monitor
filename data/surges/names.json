@@ -196,5 +196,51 @@
    }
   ],
   "named_on": "20261229"
+ },
+ "S20261230-1": {
+  "name": "의료AI와 바이오 반등",
+  "logic": "1월 JP모건 헬스케어 콘퍼런스를 앞둔 기술이전 기대와 의료AI 건강보험 등재 기대가 겹친 것으로 보입니다. 바이넥스와 퓨쳐켐의 개별 재료는 확인하지 못해 귀속은 논리 추정입니다.",
+  "subgroups": [
+   {
+    "name": "의료AI",
+    "members": [
+     "뷰노"
+    ],
+    "confirmed": true
+   },
+   {
+    "name": "제약과 바이오시밀러",
+    "members": [
+     "삼천당제약",
+     "바이넥스"
+    ],
+    "confirmed": false
+   },
+   {
+    "name": "임상대행과 방사성의약품",
+    "members": [
+     "드림씨아이에스",
+     "퓨쳐켐"
+    ],
+    "confirmed": false
+   }
+  ],
+  "catalyst": "12/30 정부의 2027년 1분기 의료AI 건강보험 정식 등재 방안 구체화 기대(한국경제 12/30), 1월 JP모건 헬스케어 콘퍼런스를 앞둔 기술이전 기대(글로벌이코노믹 12/29, 금강일보 12/30).",
+  "catalyst_confirmed": "일부",
+  "links": [
+   {
+    "label": "한국경제 12/30 의료AI 건강보험 등재 기대",
+    "url": "https://www.hankyung.com/article/202612301165i"
+   },
+   {
+    "label": "글로벌이코노믹 12/29 JP모건 기대",
+    "url": "https://www.g-enews.com/article/Economy/2026/12/20261229095124439844093b5d4e_1"
+   },
+   {
+    "label": "금강일보 12/30 삼천당제약 급등",
+    "url": "https://www.ggilbo.com/news/articleView.html?idxno=1202607"
+   }
+  ],
+  "named_on": "20261230"
  }
 }
