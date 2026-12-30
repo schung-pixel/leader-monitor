@@ -4,14 +4,14 @@
    {
     "code": "000250",
     "name": "삼천당제약",
-    "chg1d": 0.1137,
-    "amt": 845.8,
-    "pct_hi": 0.21,
+    "chg1d": 0.1159,
+    "amt": 848.9,
+    "pct_hi": 0.211,
     "mcap": 60989.0,
     "ind": "제약",
     "has_cns": false,
     "hot": true,
-    "close": 259500.0
+    "close": 260000.0
    },
    {
     "code": "053030",
@@ -40,26 +40,26 @@
    {
     "code": "223250",
     "name": "드림씨아이에스",
-    "chg1d": 0.1209,
-    "amt": 65.9,
-    "pct_hi": 0.708,
-    "mcap": 1506.0,
+    "chg1d": 0.1026,
+    "amt": 66.0,
+    "pct_hi": 0.697,
+    "mcap": 1481.0,
     "ind": "제약",
     "has_cns": false,
     "hot": true,
-    "close": 6120.0
+    "close": 6020.0
    },
    {
     "code": "220100",
     "name": "퓨쳐켐",
-    "chg1d": 0.1084,
+    "chg1d": 0.1031,
     "amt": 20.6,
-    "pct_hi": 0.243,
-    "mcap": 1958.0,
+    "pct_hi": 0.241,
+    "mcap": 1955.0,
     "ind": "제약",
     "has_cns": false,
     "hot": false,
-    "close": 6340.0
+    "close": 6310.0
    }
   ],
   "n": 5,
@@ -77,9 +77,9 @@
     "n": 2
    }
   ],
-  "avg_chg": 0.1829,
+  "avg_chg": 0.1786,
   "med_pct_hi": 0.41,
-  "amt_sum": 1250.0,
+  "amt_sum": 1253.2,
   "cns_n": 0,
   "hot_n": 4,
   "id": "S20261230-1"
