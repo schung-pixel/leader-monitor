@@ -145,11 +145,11 @@
    },
    {
     "date": "20261230",
-    "ret": 0.2398,
+    "ret": 0.2478,
     "newhi10": 0,
     "rsl_newhi5": 0,
     "cand": 0,
-    "med_pct_hi": 0.517
+    "med_pct_hi": 0.522
    }
   ],
   "elapsed": 4
@@ -196,11 +196,11 @@
    },
    {
     "date": "20261230",
-    "ret": 0.15,
+    "ret": 0.1585,
     "newhi10": 1,
     "rsl_newhi5": 1,
     "cand": 1,
-    "med_pct_hi": 0.532
+    "med_pct_hi": 0.535
    }
   ],
   "elapsed": 2
@@ -251,11 +251,11 @@
    },
    {
     "date": "20261230",
-    "ret": 0.209,
+    "ret": 0.2131,
     "newhi10": 1,
     "rsl_newhi5": 1,
     "cand": 1,
-    "med_pct_hi": 0.448
+    "med_pct_hi": 0.449
    }
   ],
   "elapsed": 1
@@ -284,7 +284,7 @@
   "days": [
    {
     "date": "20261230",
-    "ret": 0.179,
+    "ret": 0.1781,
     "newhi10": 0,
     "rsl_newhi5": 0,
     "cand": 0,
