@@ -1,16 +1,12 @@
 """데이터 수집.
 
-우선순위
-- 종목 목록, 시가총액: NH 종목마스터(m_new_stock, 인증 불필요) → 실패 시 네이버
-- 일봉: NH 기간별 시세 → 액면분할 등 가격 단절이 있거나 실패한 종목은 네이버 수정주가로 대체
-- 투자자별 순매수: NH 투자자 동향(외국인, 기관). NH를 못 쓰면 생략
-- 세부 업종: 네이버 업종(79개 내외). 실패 시 NH 업종명(KRX 업종)
-- 지수: 네이버(KOSPI, KOSDAQ)
+- 종목 목록, 시가총액, 일봉(수정주가), 업종, 테마, 지수: 네이버
+- 투자자별 순매수(외국인, 기관): 네이버 종목별 매매동향
 - EPS 컨센서스 추이: 와이즈리포트(FnGuide 기반)
+NH(나무) API는 GitHub 실행 서버에서 연결이 자주 끊겨 2026-12-30에 뺐습니다.
 """
 from __future__ import annotations
 
-import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +17,6 @@ import requests
 UA = {"User-Agent": "Mozilla/5.0"}
 WISE_H = {**UA, "Referer": "https://navercomp.wisereport.co.kr/", "X-Requested-With": "XMLHttpRequest"}
 BARS = 270
-NH_WORKERS = int(os.environ.get("NH_WORKERS", "4"))
 
 
 def log(*a):
@@ -41,22 +36,6 @@ def _get(url, params=None, headers=UA, tries=3, timeout=15, as_json=True):
 
 
 # ------------------------------------------------------------------ 종목 목록
-def universe_nh(min_mcap: float) -> pd.DataFrame:
-    from nhplug.instruments import load_master
-
-    m = load_master("m_new_stock")
-    df = pd.DataFrame({
-        "code": m["sCode"].str.strip(),
-        "name": m["sKorName"].str.strip().str.lstrip("*#&@^ "),
-        "mkt": m["sMarket"].str.strip().map({"1": "KOSPI", "4": "KOSDAQ"}),
-        "mcap": pd.to_numeric(m["prdy_avls"], errors="coerce"),  # 억원
-        "krx_ind": m["sUpCodeL"].str.strip(),
-        "stop": m["eStop"].str.strip(),
-    })
-    df = df[df.mkt.notna() & (df.krx_ind != "000000") & (df.krx_ind != "")]   # ETF, ETN 제외
-    return _filter_universe(df, min_mcap)
-
-
 def universe_naver(min_mcap: float) -> pd.DataFrame:
     rows = []
     for mkt in ("KOSPI", "KOSDAQ"):
@@ -85,40 +64,6 @@ def _filter_universe(df, min_mcap):
 
 
 # ------------------------------------------------------------------ 일봉
-def nh_available() -> bool:
-    return bool(os.environ.get("NHPLUG_APP_KEY") and os.environ.get("NHPLUG_APP_SECRET"))
-
-
-def bars_nh(code: str) -> tuple[pd.DataFrame | None, str]:
-    """NH 기간별 시세. (DataFrame, 상태). 가격 단절이 있으면 None과 사유를 돌려준다."""
-    from nhplug import paginate
-
-    rows = []
-    inp = {"market_cd": "KRX", "iem_cd": code, "gubun": "1", "array_cnt": "300", "view_main_yn": "Y"}
-    for page in paginate("/krstock/quote/v1/period", inp, max_pages=3):
-        rows += page.get("Output_1") or []
-        if len(rows) >= BARS:
-            break
-    if not rows:
-        return None, "empty"
-    df = pd.DataFrame(rows)
-    for c in ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_prpr", "vol", "tr_pbmn"):
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    df = df.rename(columns={"bsop_date": "date", "stck_oprc": "o", "stck_hgpr": "h", "stck_lwpr": "l",
-                            "stck_prpr": "c", "vol": "v", "tr_pbmn": "amt"})
-    df = df.sort_values("date").drop_duplicates("date").tail(BARS)
-    # 액면분할, 병합, 감자 등은 수정주가가 아니면 수익률이 왜곡되므로 네이버로 넘긴다
-    if "fcam_mod_cls_code" in df and (df["fcam_mod_cls_code"].fillna("00").astype(str).str.strip()
-                                      .isin(["", "0", "00"]) == False).any():
-        return None, "split"
-    if "flng_cls_code" in df:
-        lk = df["flng_cls_code"].fillna("0").astype(str).str.strip()
-        rate = pd.to_numeric(df.get("prtt_rate"), errors="coerce").fillna(0).abs()
-        if ((~lk.isin(["", "0", "00", "2", "02"])) & (rate >= 5)).any():   # 배당락 외 큰 락
-            return None, "lock"
-    return df[["date", "o", "h", "l", "c", "v", "amt"]].reset_index(drop=True), "nh"
-
-
 def bars_naver(sym: str, n: int = BARS) -> pd.DataFrame | None:
     t = _get(f"https://fchart.stock.naver.com/sise.nhn",
              {"symbol": sym, "timeframe": "day", "count": n, "requestType": 0}, as_json=False)
@@ -132,90 +77,58 @@ def bars_naver(sym: str, n: int = BARS) -> pd.DataFrame | None:
     return df
 
 
-def investor_nh(code: str, asof: str | None = None) -> dict:
-    from nhplug import call
+def _num(x) -> float:
+    try:
+        return float(str(x).replace(",", "").replace("+", "").replace("%", ""))
+    except ValueError:
+        return float("nan")
 
-    d = call("/krstock/quote/v1/currentInvestor", {"market_cd": "KRX", "iem_cd": code, "array_cnt": "25"})
-    rows = d.get("Output_0") or []
-    if not rows:
+
+def investor_naver(code: str, asof: str) -> dict:
+    """기준일까지 20거래일의 외국인, 기관 순매수(억원, 수량 x 종가 근사). flow_date 는 자료의 마지막 날짜."""
+    d = _get(f"https://m.stock.naver.com/api/stock/{code}/trend", {"pageSize": 60})
+    rows = sorted((r for r in d if str(r.get("bizdate", "")) <= asof), key=lambda r: r["bizdate"], reverse=True)[:20]
+    if len(rows) < 20:                                     # 신규 상장 등 20일이 안 되면 판정하지 않는다
         return {}
-    df = pd.DataFrame(rows)
-    if asof and "bsop_date1" in df:                       # 기준일 이후(장중 포함) 행 제외
-        dt = df["bsop_date1"].astype(str).str.strip()
-        if dt.str.fullmatch(r"\d{8}").all():
-            df = df[dt <= asof]
-    df = df.head(20).reset_index(drop=True)
-    if df.empty:
+    df = pd.DataFrame({"f": [_num(r.get("foreignerPureBuyQuant")) for r in rows],
+                       "i": [_num(r.get("organPureBuyQuant")) for r in rows],
+                       "px": [_num(r.get("closePrice")) for r in rows],
+                       "hr": [_num(r.get("foreignerHoldRatio")) for r in rows]})
+    if df[["f", "i", "px"]].isna().any().any():
         return {}
-    for c in ("stck_prpr", "frgn_ntby_qty", "gigwan", "for_rate"):
-        df[c] = pd.to_numeric(df.get(c), errors="coerce")
-    px = df.stck_prpr
+    f, i = df.f * df.px / 1e8, df.i * df.px / 1e8
     return {
-        "frgn20": float((df.frgn_ntby_qty * px).sum() / 1e8),     # 억원(종가 근사)
-        "inst20": float((df.gigwan * px).sum() / 1e8),
-        "frgn5": float((df.frgn_ntby_qty.head(5) * px.head(5)).sum() / 1e8),
-        "inst5": float((df.gigwan.head(5) * px.head(5)).sum() / 1e8),
-        "frgn_days": int((df.frgn_ntby_qty.head(10) > 0).sum()),
-        "inst_days": int((df.gigwan.head(10) > 0).sum()),
-        "for_rate": float(df.for_rate.iloc[0]) if df.for_rate.notna().any() else None,
-        "for_rate_chg20": float(df.for_rate.iloc[0] - df.for_rate.iloc[-1]) if df.for_rate.notna().all() else None,
+        "frgn20": float(f.sum()), "inst20": float(i.sum()),
+        "frgn5": float(f.head(5).sum()), "inst5": float(i.head(5).sum()),
+        "frgn_days": int((df.f.head(10) > 0).sum()), "inst_days": int((df.i.head(10) > 0).sum()),
+        "for_rate": float(df.hr.iloc[0]), "for_rate_chg20": float(df.hr.iloc[0] - df.hr.iloc[-1]),
+        "flow_date": rows[0]["bizdate"],
     }
 
 
-def collect_bars(uni: pd.DataFrame, use_nh: bool, asof: str | None = None) -> tuple[dict, dict, dict]:
-    bars, src, inv = {}, {}, {}
-    codes = list(uni.code)
-    if use_nh:
-        from nhplug import NhplugError
-
-        t0 = time.time()
-        ok_nh = True
-        try:                                   # 토큰을 한 번만 발급받도록 먼저 1건 순차 호출
-            df, why = bars_nh(codes[0])
-        except NhplugError as e:
-            log("NH API 사용 불가:", e.category, e.message)
-            ok_nh = False
-
-        def one(code):
-            try:
-                df, why = bars_nh(code)
-                iv = investor_nh(code, asof)
-                return code, df, why, iv, None
-            except NhplugError as e:
-                return code, None, f"err:{e.category}", {}, e
-            except Exception as e:             # 응답 형식 이상 등
-                return code, None, "err:parse", {}, e
-
-        if ok_nh:
-            fail = 0
-            with ThreadPoolExecutor(NH_WORKERS) as ex:   # SDK 스로틀(초당 4회)은 스레드 간 공유
-                for i, (code, df, why, iv, err) in enumerate(ex.map(one, codes)):
-                    if df is not None:
-                        bars[code], src[code] = df, "nh"
-                    else:
-                        src[code] = why
-                    if iv:
-                        inv[code] = iv
-                    if err is not None:
-                        fail += 1
-                    if i % 200 == 0:
-                        log(f"NH {i}/{len(codes)} 실패 {fail} 경과 {time.time() - t0:.0f}초")
-            log(f"NH 완료 {time.time() - t0:.0f}초, 실패 {fail}")
-    rest = [c for c in codes if c not in bars]
-    log(f"NH 일봉 {len(bars)}개, 네이버 대체 {len(rest)}개")
-
-    def nv(c):
+def _pool(fn, codes) -> dict:
+    def one(c):
         try:
-            return c, bars_naver(c)
+            return c, fn(c)
         except Exception:
             return c, None
 
     with ThreadPoolExecutor(8) as ex:
-        for c, df in ex.map(nv, rest):
-            if df is not None and len(df):
-                bars[c] = df
-                src[c] = "naver" if not src.get(c) or src[c].startswith("err") else f"naver({src[c]})"
-    return bars, src, inv
+        return dict(ex.map(one, codes))
+
+
+def collect_bars(codes) -> dict:
+    return {c: d for c, d in _pool(bars_naver, codes).items() if d is not None and len(d)}
+
+
+def collect_flows(codes, asof: str) -> tuple[dict, str]:
+    """({종목코드: 수급}, 기준일). 받은 종목이 절반이 안 되면 빈 결과를 돌려준다."""
+    inv = {c: v for c, v in _pool(lambda c: investor_naver(c, asof), codes).items() if v}
+    log(f"수급 {len(inv)}/{len(codes)}개")
+    if len(inv) < len(codes) * 0.5:
+        return {}, ""
+    day = pd.Series([v["flow_date"] for v in inv.values()]).mode()[0]
+    return {c: v for c, v in inv.items() if v["flow_date"] == day}, day   # 종목마다 기준일이 섞이지 않게
 
 
 def index_bars() -> dict:
@@ -270,24 +183,6 @@ def themes_naver() -> dict:
         for name, codes in ex.map(one, groups):
             if codes:
                 out[name] = codes
-    return out
-
-
-def industries_nh(codes) -> dict:
-    """네이버 업종을 못 받을 때만 사용. 종목당 1회 호출."""
-    from nhplug import call
-
-    out = {}
-    for c in codes:
-        try:
-            d = call("/krstock/quote/v1/period",
-                     {"market_cd": "KRX", "iem_cd": c, "gubun": "1", "array_cnt": "1", "view_main_yn": "Y"})
-            o = d.get("Output_0") or {}
-            if isinstance(o, list):
-                o = o[0] if o else {}
-            out[c] = (o.get("bstp_kor_isnm") or "").strip() or "기타"
-        except Exception:
-            pass
     return out
 
 

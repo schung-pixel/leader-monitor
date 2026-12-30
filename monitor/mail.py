@@ -285,7 +285,7 @@ def build(asof: str, notes: dict):
             T.append(ln)
     T.append("")
 
-    src = rep.split("- 일봉 출처: ", 1)[1].split("\n", 1)[0] if "- 일봉 출처: " in rep else ""
+    src = rep.split("- 일봉 출처: ", 1)[1].split("\n", 1)[0].split(" / NH API")[0] if "- 일봉 출처: " in rep else ""
     url = f"{APP_URL}#d={asof}&t=ov"
     H.append(f'<p style="{H2}">원자료</p>')
     H.append(f'<a href="{url}" style="{BTN}">대시보드</a>'

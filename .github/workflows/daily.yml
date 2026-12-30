@@ -38,9 +38,6 @@ jobs:
       - run: pip install -r requirements.txt
       - name: 모니터 실행
         env:
-          NHPLUG_APP_KEY: ${{ secrets.NHPLUG_APP_KEY }}
-          NHPLUG_APP_SECRET: ${{ secrets.NHPLUG_APP_SECRET }}
-          NHPLUG_BASE_URL: https://api.nhplug.com:8443
           TZ: Asia/Seoul
         run: |
           ARGS=""

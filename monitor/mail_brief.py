@@ -139,7 +139,7 @@ def build(asof: str, notes: dict, m: pd.DataFrame, regime: str, rep: str):
     url = f"{M.APP_URL}#d={asof}&t="
     H.append('<div style="margin-top:14px;">' + "".join(
         f'<a href="{e(url + t)}" style="{M.BTN}">{n}</a>' for t, n in (("ov", "대시보드"), ("st", "종목 검색"), ("rs", "상승 이유 기록"))) + "</div>")
-    src = rep.split("- 일봉 출처: ", 1)[1].split("\n", 1)[0] if "- 일봉 출처: " in rep else ""
+    src = rep.split("- 일봉 출처: ", 1)[1].split("\n", 1)[0].split(" / NH API")[0] if "- 일봉 출처: " in rep else ""
     foot = f"전체 후보와 종목별 지표는 대시보드에서 볼 수 있습니다. 데이터: {src}. EPS와 영업이익은 와이즈리포트 2027년 컨센서스. 규칙 기반 신호이며 투자 판단을 대신하지 않습니다."
     H.append(f'<p style="{D}font-size:12px;margin-top:10px;">{e(foot)}</p></div>')
     T += [f"대시보드: {url}ov", foot]

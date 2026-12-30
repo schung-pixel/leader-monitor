@@ -104,7 +104,7 @@ def stages(m: pd.DataFrame, bull: bool = True, themes: dict | None = None) -> pd
                     best[c] = k
         m["theme_peers"] = m.code.map(best).fillna(0).astype(int)
     peers = m[["ind_peers", "theme_peers"]].max(axis=1)
-    flow_ok = (m.get("frgn20", 0).fillna(0) > 0) | (m.get("inst20", 0).fillna(0) > 0) if "frgn20" in m else True
+    flow_ok = (m.get("frgn20", 0).fillna(0) > 0) | (m.get("inst20", 0).fillna(0) > 0) if "frgn20" in m else False   # 수급을 못 받은 날에는 확정을 내지 않는다
     conf = cand & (m.pct_hi >= HI_CONFIRM) & (m.eps_3m > 0) & (peers >= 3) & flow_ok & bull
     lead = (m.eps_3m >= LEAD_EPS_3M) & (m.eps_1m >= 0) & (m.val20 >= VAL_MIN) & (m.RS < RS_MIN)
     m["stage"] = np.select([conf, cand, lead], ["확정", "후보", "이익선행"], default="")

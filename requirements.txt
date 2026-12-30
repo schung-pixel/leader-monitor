@@ -1,3 +1,2 @@
-nhplug[instruments]>=0.4.2
 pandas>=2.2
 requests>=2.31

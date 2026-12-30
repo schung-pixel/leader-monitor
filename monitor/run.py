@@ -1,4 +1,4 @@
-"""매 거래일 실행. 사용: python -m monitor.run [--asof YYYYMMDD] [--force] [--no-nh]"""
+"""매 거래일 실행. 사용: python -m monitor.run [--asof YYYYMMDD] [--force]"""
 from __future__ import annotations
 
 import argparse
@@ -171,7 +171,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--asof")
     ap.add_argument("--force", action="store_true")
-    ap.add_argument("--no-nh", action="store_true")
     a = ap.parse_args()
 
     now = datetime.now(KST)
@@ -179,28 +178,26 @@ def main():
     asof, complete = pick_asof(idx, now, a.asof)
     out_dir = DATA / "daily" / asof
     meta_f = out_dir / "meta.json"
-    if not a.asof and not a.force and meta_f.exists() and json.loads(meta_f.read_text()).get("session_complete"):
-        print(f"{asof} 종가 기준 결과가 이미 있습니다. 종료.")
-        return
+    if not a.asof and not a.force and meta_f.exists():
+        old = json.loads(meta_f.read_text())
+        # 당일 수급은 장 마감 뒤 늦게 올라오므로, 수급 기준일이 이전 날짜면 다음 정기 실행에서 다시 계산한다
+        if old.get("session_complete") and old.get("flow_asof", asof) == asof:
+            print(f"{asof} 종가 기준 결과가 이미 있습니다. 종료.")
+            return
     if not complete:
         C.log(f"경고: {asof}은 아직 장이 끝나지 않았습니다. 장중 시세로 계산합니다.")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    use_nh = C.nh_available() and not a.no_nh
-    try:
-        uni = C.universe_nh(MIN_MCAP)
-        uni_src = "NH 종목마스터"
-    except Exception as e:
-        C.log("NH 종목마스터 실패, 네이버로 대체:", e)
-        uni, uni_src = C.universe_naver(MIN_MCAP), "네이버"
-    C.log(f"기준일 {asof}, 대상 {len(uni)}개 ({uni_src}), NH API {'사용' if use_nh else '미사용'}")
+    uni = C.universe_naver(MIN_MCAP)
+    C.log(f"기준일 {asof}, 대상 {len(uni)}개")
 
-    bars, src, inv = C.collect_bars(uni, use_nh, asof)
+    bars = C.collect_bars(uni.code)
+    inv, flow_asof = C.collect_flows(uni.code, asof)
     try:
         ind = C.industries_naver()
     except Exception as e:
         C.log("네이버 업종 실패:", e)
-        ind = C.industries_nh(uni.code) if use_nh else {}
+        ind = {}
     try:
         themes = C.themes_naver()
         C.log(f"테마 {len(themes)}개")
@@ -211,7 +208,7 @@ def main():
     m = A.stock_metrics(bars, idx, uni, asof)
     m["ind"] = m.code.map(ind).fillna("기타")
     if inv:
-        f = pd.DataFrame([{"code": k, **v} for k, v in inv.items() if v])
+        f = pd.DataFrame([{"code": k, **v} for k, v in inv.items()])
         if len(f):
             m = m.merge(f, on="code", how="left")
     pool = m[m.val20 >= A.VAL_MIN].code.tolist()
@@ -236,8 +233,8 @@ def main():
     dif = A.diff_vs_prev(m, it, prev, tt)
     mk = A.market_state(idx, asof)
 
-    s = pd.Series(src).value_counts().to_dict()
-    src_stat = ", ".join(f"{k} {v}" for k, v in s.items()) + f" / 종목목록 {uni_src}"
+    fd = f"{flow_asof[4:6]}/{flow_asof[6:]} 기준 {len(inv)}개" if inv else "받지 못함(확정 판정 보류)"
+    src_stat = f"네이버 {len(bars)} / 외국인, 기관 수급: 네이버 {fd} / NH API는 쓰지 않음(장애 아님, 미작동 표시 불필요)"
     rep = build_report(asof, mk, m, it, dif, src_stat, prev.get("asof") if prev else None, drivers, tt, tdrivers)
     try:
         found = SG.detect(m, th_uni)
@@ -262,7 +259,7 @@ def main():
     (out_dir / "report.md").write_text(rep, encoding="utf-8")
     gen = datetime.now(KST).isoformat(timespec="minutes")
     meta_f.write_text(json.dumps({"asof": asof, "generated_kst": gen, "session_complete": complete,
-                                  "nh_used": use_nh and any(v == "nh" for v in src.values()),
+                                  "nh_used": False, "flow_asof": flow_asof,
                                   "themes": int(len(tt))}, ensure_ascii=False), encoding="utf-8")
     latest_f = DATA / "latest.json"
     cur = json.loads(latest_f.read_text()).get("asof", "") if latest_f.exists() else ""
