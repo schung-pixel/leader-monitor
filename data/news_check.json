@@ -43,5 +43,68 @@
   "verdict": "아직 확인 불가",
   "used": "뉴스 점검",
   "url": "https://www.stocktitan.net/articles/stock-market-today-live-december-30-2026"
+ },
+ {
+  "asof": "20261230",
+  "field": "항공, 정유",
+  "item": "미국의 이란 공격 우려로 브렌트유 약 7% 상승(12/31 현지)",
+  "published": "2027-01-01 10:23",
+  "verdict": "아직 확인 불가",
+  "used": "뉴스 점검",
+  "url": "https://www.stocktitan.net/articles/stock-market-today-live-december-31-2026"
+ },
+ {
+  "asof": "20261230",
+  "field": "반도체",
+  "item": "12월 반도체 수출 744억 5,000만 달러, 월간 첫 700억 달러 돌파",
+  "published": "2027-01-01 09:58",
+  "verdict": "아직 확인 불가",
+  "used": "뉴스 점검",
+  "url": "https://www.shinailbo.co.kr/news/articleView.html?idxno=5101509"
+ },
+ {
+  "asof": "20261230",
+  "field": "2차전지",
+  "item": "12월 이차전지 수출 8억 6,000만 달러(+20.6%), 8개월 연속 증가(이익 근거 수치로만 인용, 상승 이유 아님)",
+  "published": "2027-01-01 09:58",
+  "verdict": "아직 확인 불가",
+  "used": "미사용",
+  "url": "https://www.shinailbo.co.kr/news/articleView.html?idxno=5101509"
+ },
+ {
+  "asof": "20261230",
+  "field": "전선, 비철금속",
+  "item": "미국 정제구리 15% 관세 발표로 구리 약 10% 급등(12/31 현지)",
+  "published": "2027-01-01 10:23",
+  "verdict": "아직 확인 불가",
+  "used": "미사용",
+  "url": "https://www.stocktitan.net/articles/stock-market-today-live-december-31-2026"
+ },
+ {
+  "asof": "20261230",
+  "field": "보안",
+  "item": "정보보호 공시 의무 전 상장사 확대 시행(2027/1/1)(배경으로만 인용)",
+  "published": "2026-10-20 15:09",
+  "verdict": "반영됨",
+  "used": "미사용",
+  "url": "https://byline.network/2026/10/20-654/"
+ },
+ {
+  "asof": "20261230",
+  "field": "제약",
+  "item": "삼성바이오로직스 유럽 제약사 계약 2,738억원으로 증액 공시(12/29)",
+  "published": "2026-12-29 18:52",
+  "verdict": "반영됨",
+  "used": "이유",
+  "url": "https://view.asiae.co.kr/article/2026122918525822277"
+ },
+ {
+  "asof": "20261230",
+  "field": "제약",
+  "item": "바이넥스 오송공장 FDA 실사 종료(12/10) 부각",
+  "published": "2026-12-30 16:30",
+  "verdict": "반영됨",
+  "used": "이유",
+  "url": "https://www.medicopharma.co.kr/news/articleView.html?idxno=71148"
  }
 ]

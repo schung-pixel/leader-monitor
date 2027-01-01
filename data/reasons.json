@@ -419,21 +419,22 @@
    "kind": "테마",
    "name": "보안주(정보)",
    "first_seen": "20261214",
-   "last_checked": "20261230",
+   "last_checked": "20270102",
    "state": "1위, 테마 확산",
    "drivers": [
-    "사건"
+    "사건",
+    "정책"
    ],
    "verdict": "테마형",
-   "text": "구글의 AI 모델 코드 탈취 공개(12/29 현지)로 보안 지출 확대 기대가 붙었습니다. 국내 발주는 아직 확인되지 않았습니다.",
+   "text": "구글 AI 모델 코드 탈취 공개(12/29 현지)로 보안 지출 기대가 커졌고, 1/1부터 정보보호 공시 의무가 거의 모든 상장사로 넓어졌습니다. 기여 1위 안랩(52%)은 과열입니다.",
    "links": [
     {
-     "label": "뉴스핌 12/30",
-     "url": "https://www.newspim.com/news/view/20261230000289"
+     "label": "글로벌이코노믹 12/31",
+     "url": "https://www.g-enews.com/article/Economy/2026/12/202612311259123784153ddfb15a_1"
     },
     {
-     "label": "이투데이 12/30",
-     "url": "https://www.etoday.co.kr/news/view/2666831"
+     "label": "바이라인네트워크 10/20",
+     "url": "https://byline.network/2026/10/20-654/"
     }
    ]
   },
@@ -674,17 +675,18 @@
    "kind": "테마",
    "name": "블록체인",
    "first_seen": "20261217",
-   "last_checked": "20261230",
+   "last_checked": "20270102",
    "state": "3위, 개별 종목 효과",
    "drivers": [
-    "수급"
+    "수급",
+    "재평가"
    ],
    "verdict": "판단 보류",
-   "text": "삼성에스디에스가 상승 기여의 61%를 차지해 블록체인 전반의 흐름은 아닙니다.",
+   "text": "삼성에스디에스가 상승의 61%를 차지해 블록체인 재료로 보기 어렵습니다.",
    "links": [
     {
-     "label": "이투데이 12/30",
-     "url": "https://www.etoday.co.kr/news/view/2666744"
+     "label": "블로터 12/30",
+     "url": "https://www.bloter.net/news/articleView.html?idxno=682844"
     }
    ]
   },
@@ -875,18 +877,22 @@
    "kind": "테마",
    "name": "클라우드 컴퓨팅",
    "first_seen": "20261221",
-   "last_checked": "20261230",
+   "last_checked": "20270102",
    "state": "4위, 테마 확산",
    "drivers": [
     "수급",
-    "사건"
+    "재평가"
    ],
    "verdict": "판단 보류",
-   "text": "삼성에스디에스, LG씨엔에스의 1개월 상승분이 순위를 이끌었고 2027년 이익 전망 상향은 뚜렷하지 않습니다.",
+   "text": "삼성에스디에스(45%)와 LG씨엔에스(20%)가 상승을 이끌었습니다. 보안 투자 수주 기대가 바탕이며 EPS 상향은 7개 중 1개입니다.",
    "links": [
     {
-     "label": "이투데이 12/30",
-     "url": "https://www.etoday.co.kr/news/view/2666744"
+     "label": "블로터 12/30",
+     "url": "https://www.bloter.net/news/articleView.html?idxno=682844"
+    },
+    {
+     "label": "지디넷코리아 12/31",
+     "url": "https://zdnet.co.kr/view/?no=20261231084934"
     }
    ]
   },
@@ -944,14 +950,13 @@
    "kind": "종목",
    "name": "아이씨티케이",
    "first_seen": "20261222",
-   "last_checked": "20261230",
-   "state": "조건 충족(후보 아님)",
+   "last_checked": "20270102",
+   "state": "단계 없음, 조건 충족",
    "drivers": [
-    "사건",
-    "실적"
+    "사건"
    ],
    "verdict": "테마형",
-   "text": "소프트웨어 갱신형 보안칩을 개발 중이며 BTQ와 1,500만 달러 상용화 계약이 보도됐습니다. 2027년 영업이익 전망은 32억원으로 작습니다.",
+   "text": "BTQ와 1,500만 달러 규모로 보안칩을 개발하며 지난해 7월 설계를 마쳤습니다. 2027년 영업이익 전망이 32억원으로 작고 5거래일간 28.2% 내렸습니다.",
    "links": [
     {
      "label": "리드경제 12/5",
@@ -1019,18 +1024,22 @@
    "kind": "테마",
    "name": "SI(시스템통합)",
    "first_seen": "20261223",
-   "last_checked": "20261230",
+   "last_checked": "20270102",
    "state": "2위, 개별 종목 효과",
    "drivers": [
     "수급",
-    "사건"
+    "재평가"
    ],
    "verdict": "판단 보류",
-   "text": "삼성에스디에스, 한화시스템, LG씨엔에스 상위 3개가 상승 기여의 대부분을 차지합니다. 12/30 삼성에스디에스는 보안주 강세와 CES 2027 기대가 거론됐습니다.",
+   "text": "삼성에스디에스, 한화시스템, LG씨엔에스가 상승의 82%를 만들었습니다. 은행 보안 투자 수주 기대가 바탕이나 이익 전망 상향은 작습니다.",
    "links": [
     {
-     "label": "이투데이 12/30",
-     "url": "https://www.etoday.co.kr/news/view/2666744"
+     "label": "블로터 12/30",
+     "url": "https://www.bloter.net/news/articleView.html?idxno=682844"
+    },
+    {
+     "label": "뉴스웨이 12/18",
+     "url": "https://www.newsway.co.kr/news/view?ud=2026121811005268332"
     }
    ]
   },
@@ -1061,18 +1070,22 @@
    "kind": "테마",
    "name": "통신장비",
    "first_seen": "20261228",
-   "last_checked": "20261230",
+   "last_checked": "20270102",
    "state": "5위, 테마 확산",
    "drivers": [
-    "업황",
-    "정책"
+    "정책",
+    "업황"
    ],
    "verdict": "테마형",
-   "text": "미국 주파수 경매와 위성통신 기대(RFHIC)가 배경으로 거론되나 12/30에는 새 재료를 확인하지 못했습니다.",
+   "text": "2027/4/27 미국 주파수 경매에 따른 기지국 투자 기대가 배경입니다. 한 주 동안 상승 폭과 후보 수가 줄었고 미국 수주는 확인되지 않았습니다.",
    "links": [
     {
-     "label": "머니투데이 12/24",
-     "url": "https://www.mt.co.kr/stock/2026/12/24/2026122411457042746"
+     "label": "라이트리딩 11/13",
+     "url": "https://www.lightreading.com/regulatory-politics/fcc-sets-key-dates-for-upper-c-band-auction"
+    },
+    {
+     "label": "리드경제 11/4",
+     "url": "https://www.leadeconomy.co.kr/news/articleView.html?idxno=10892"
     }
    ]
   },
@@ -1099,15 +1112,19 @@
    "kind": "종목",
    "name": "RF머트리얼즈",
    "first_seen": "20261230",
-   "last_checked": "20261230",
-   "state": "조건 충족(후보 아님)",
+   "last_checked": "20270102",
+   "state": "단계 없음, 조건 충족",
    "drivers": [
-    "업황",
-    "실적"
+    "실적",
+    "업황"
    ],
    "verdict": "테마형",
-   "text": "RFHIC의 패키징 자회사로 AI 데이터센터 광통신용 레이저 패키지를 공급합니다. 2027년 EPS 전망이 3개월간 10.1% 올랐습니다.",
+   "text": "AI 데이터센터 광통신용 레이저 패키지를 루멘텀에 공급하며 2027년 4분기 신공장 완공 예정입니다.",
    "links": [
+    {
+     "label": "파이낸셜뉴스 10/26",
+     "url": "https://www.fnnews.com/news/202610260836576530"
+    },
     {
      "label": "리드경제 11/4",
      "url": "https://www.leadeconomy.co.kr/news/articleView.html?idxno=10892"
@@ -1118,17 +1135,22 @@
    "kind": "종목",
    "name": "삼성바이오로직스",
    "first_seen": "20261230",
-   "last_checked": "20261230",
-   "state": "조건 미달(EPS 상향 2% 미만)",
+   "last_checked": "20270102",
+   "state": "단계 없음, 조건 미달",
    "drivers": [
+    "실적",
     "사건"
    ],
    "verdict": "판단 보류",
-   "text": "12/30 임단협 잠정합의안 가결로 파업 관련 우려가 풀렸습니다. 2027년 EPS 전망 상향은 3개월 0.9%입니다.",
+   "text": "12/29 유럽 제약사 계약을 2,738억원으로 증액했고 12/30 임단협이 가결됐습니다. EPS 전망 상향이 0.9%로 기준에 못 미칩니다.",
    "links": [
     {
-     "label": "파이낸셜뉴스 12/30",
-     "url": "https://www.fnnews.com/news/202612301416019955"
+     "label": "아시아경제 12/29",
+     "url": "https://view.asiae.co.kr/article/2026122918525822277"
+    },
+    {
+     "label": "메디코파마 12/30",
+     "url": "https://www.medicopharma.co.kr/news/articleView.html?idxno=71148"
     }
    ]
   }
